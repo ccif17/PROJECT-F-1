@@ -66,7 +66,7 @@ function bindPad() {
 // ---------- Shared bits of markup ----------
 const chip = t => `<span class="chip" style="--c:${TYPES[t].c}">${t}</span>`;
 const bar = m => { const f = m.hp / maxHp(m); return `<span class="bar"><i class="${f > .5 ? '' : f > .2 ? 'mid' : 'low'}" style="width:${f * 100}%"></i></span>`; };
-const face = (sp, cls = '') => `<span class="face ${cls}"><img src="sprites/${sp}.png" alt="" draggable="false"></span>`;
+const face = (sp, cls = '') => `<span class="face ${cls}"><img src="${SPRITE_DATA[sp]}" alt="" draggable="false"></span>`;
 const ST = { scorch: 'Scorched', daze: 'Dazed' };
 const monRow = m => `${face(m.sp, m.hp ? '' : 'out')}<span class="grow"><span class="row"><strong>${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp ? m.hp + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${ST[m.st] || ''}</span></span></span>`;
 const moveRow = (id, foe) => { const [n, t, p] = MOVES[id], e = foe && p ? effect(t, DEX[foe.sp].t) : 1; return `<span class="grow"><strong>${n}</strong><span class="row small">${chip(t)}<span>${p ? 'Power ' + p : 'Support'}</span></span></span>${e > 1 ? '<em class="good">Strong</em>' : e < 1 ? '<em class="bad">Weak</em>' : ''}`; };

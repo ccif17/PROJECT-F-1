@@ -2,7 +2,7 @@
 // World: 5 x 3 regions, each a hand-ruled but seeded layout. Same map every time.
 const RW = 28, RH = 22, WW = RW * 5, WH = RH * 3, CX = 14, CY = 11;
 const GROUND = 0, PATH = 1, LIQ = 2, GRASS = 3;
-const kind = new Uint8Array(WW * WH), solid = new Uint8Array(WW * WH), open = new Uint8Array(WW * WH);
+const kind = new Uint8Array(WW * WH), solid = new Uint8Array(WW * WH), open = new Uint8Array(WW * WH), raised = new Uint8Array(WW * WH);
 const at = (x, y) => y * WW + x, inside = (x, y) => x >= 0 && y >= 0 && x < WW && y < WH;
 const regionAt = (x, y) => WORLD[clamp(Math.floor(y / RH), 0, 2)][clamp(Math.floor(x / RW), 0, 4)];
 const regionPos = id => { for (let y = 0; y < 3; y++) { const x = WORLD[y].indexOf(id); if (x >= 0) return [x, y]; } };
@@ -13,7 +13,7 @@ const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 const propRows = Array.from({ length: WH }, () => []); // drawn bottom-anchored, sorted by row
 const things = new Map();  // tile index -> {type,...} you can interact with
 const npcs = [], pickups = [], ground = {};
-const prop = (img, x, y, o = {}) => { propRows[y].push({ img, x: x * T + 12 + (o.dx || 0), y: y * T + 22 + (o.dy || 0) }); solid[at(x, y)] = 1; };
+const prop = (img, x, y, o = {}) => { propRows[y].push({ img, x: x * T + 12 + (o.dx || 0), y: y * T + 22 + (o.dy || 0), X: x + .5 + (o.dx || 0) / T, Z: y + .5, up: raised[at(x, y)] }); solid[at(x, y)] = 1; };
 
 function genRegion(id, rx, ry) {
   const B = BIOMES[id], ox = rx * RW, oy = ry * RH, r = mulberry(1009 * (rx + 1) + 97 * (ry + 1)), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
@@ -35,7 +35,7 @@ function genRegion(id, rx, ry) {
   const free = (x, y) => x > 0 && y > 0 && x < RW - 1 && y < RH - 1 && !reserve.has(y * RW + x) && K(x, y) !== PATH;
   const building = (img, x, y, w, h, t) => { // top-left tile and footprint
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { solid[at(ox + x + i, oy + y + j)] = 1; set(x + i, y + j, GROUND); if (t) things.set(at(ox + x + i, oy + y + j), t); }
-    propRows[oy + y + h - 1].push({ img, x: (ox + x) * T + w * 12, y: (oy + y + h) * T - 1 }); res(x - 1, y - 2, w + 2, h + 4);
+    propRows[oy + y + h - 1].push({ img, x: (ox + x) * T + w * 12, y: (oy + y + h) * T - 1, X: ox + x + w / 2, Z: oy + y + h / 2, big: w }); res(x - 1, y - 2, w + 2, h + 4);
   };
   const npc = o => { o.x += ox; o.y += oy; o.px = o.x * T; o.py = o.y * T; o.dir ||= 'down'; o.home = [o.x, o.y, o.dir]; o.region = id; npcs.push(o); reserve.add((o.y - oy) * RW + o.x - ox); };
 
@@ -51,7 +51,7 @@ function genRegion(id, rx, ry) {
     npc({ key: 'lodge', name: 'Otis', look: { hair: '#3f2c3c', coat: '#4d6a8f', coatD: '#3c5578', skin: '#a87452', hat: '#e0a040', hatD: '#b87c30' }, x: 6, y: 17 });
     npc({ key: 'champ', name: 'Ondine', look: { hair: '#c9b8a8', coat: '#73599b', coatD: '#5a447c', skin: '#8a5a42', scarf: '#f6cf5b' }, x: 21, y: 16 });
     npc({ key: 'kid', name: 'Nell', look: { hair: '#d99a52', coat: '#e0a040', coatD: '#b87c30' }, x: 11, y: 17, dir: 'right' });
-    ORDER.forEach((sp, i) => { const an = i / 14 * Math.PI * 2 - Math.PI / 2, x = ox + 21 + Math.round(Math.cos(an) * 4.2), y = oy + 16 + Math.round(Math.sin(an) * 3.2); things.set(at(x, y), { type: 'stone', sp }); solid[at(x, y)] = 1; propRows[y].push({ stone: HOME[sp], x: x * T + 12, y: y * T + 22 }); reserve.add((y - oy) * RW + x - ox); });
+    ORDER.forEach((sp, i) => { const an = i / 14 * Math.PI * 2 - Math.PI / 2, x = ox + 21 + Math.round(Math.cos(an) * 4.2), y = oy + 16 + Math.round(Math.sin(an) * 3.2); things.set(at(x, y), { type: 'stone', sp }); solid[at(x, y)] = 1; propRows[y].push({ stone: HOME[sp], x: x * T + 12, y: y * T + 22, X: x + .5, Z: y + .5 }); reserve.add((y - oy) * RW + x - ox); });
     res(18, 13, 7, 7); walk([[CX + 4, CY + 4], [CX + 4, 16], [22, 16]]);
     // open the ring where the path enters
     for (const [x, y] of [[17, 16], [17, 15], [16, 16]]) { const i = at(ox + x, oy + y); if (things.get(i)?.type !== 'stone') solid[i] = 0; }
@@ -79,7 +79,7 @@ function genRegion(id, rx, ry) {
   for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
     const e = Math.min(x, y, RW - 1 - x, RH - 1 - y), k = K(x, y), i = at(ox + x, oy + y);
     if (k === PATH || k === LIQ || solid[i] || (e && reserve.has(y * RW + x))) continue;
-    if (e === 0 || (e === 1 && r() < .22)) { set(x, y, GROUND); prop(B.walls[r() < .68 ? 0 : 1], ox + x, oy + y, { dx: ri(-2, 2) }); }
+    if (e === 0 || (e === 1 && r() < .22)) { set(x, y, GROUND); if (e === 0) raised[i] = 1; prop(B.walls[r() < .68 ? 0 : 1], ox + x, oy + y, { dx: ri(-2, 2) }); }
     else if (k === GROUND && r() < (hub ? .05 : .085)) prop(B.props[ri(0, B.props.length - 1)], ox + x, oy + y, { dx: ri(-3, 3) });
   }
   const flood = () => { const seen = new Set(), q = [hub ? [CX - 4, CY + 2] : [CX, CY]]; const occ = new Set(npcs.filter(n => n.region === id).map(n => (n.y - oy) * RW + n.x - ox)); while (q.length) { const [x, y] = q.pop(), k = y * RW + x; if (x < 0 || y < 0 || x >= RW || y >= RH || seen.has(k) || occ.has(k) || solid[at(ox + x, oy + y)]) continue; seen.add(k); q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); } return seen; };
@@ -120,28 +120,50 @@ function pattern(k, x, y, n) { // 0 base, 1 dark, 2 light
     case 'plank': return y % 8 === 0 || (x + (y / 8 | 0) * 17) % 48 === 0 ? 1 : 0;
   } return n > .66 ? 1 : n < .32 ? 2 : 0;
 }
+const ramps = {}; // nine-step colour ramp per biome: dark, base, light
+const ramp = id => ramps[id] ||= (() => { const [b, d, l] = BIOMES[id].g.map(hex), m = (p, q, t) => p.map((v, i) => Math.round(v + (q[i] - v) * t)); return Array.from({ length: 9 }, (_, i) => i < 4 ? m(d, b, i / 4) : m(b, l, (i - 4) / 4)); })();
+/** Brushed turf: long diagonal strokes over a soft cloud, or the biome's own paving. */
+function turf(id, x, y) {
+  const B = BIOMES[id], R = ramp(id), s = noise((x * .82 + y * .57) * .2 + 320, (y * .82 - x * .57) * 1.05 + 320), n = noise(x * .3 + 60, y * .3), v = s * .62 + n * .5, q = B.gp ? pattern(B.gp, x, y, n) : 0;
+  return q === 1 ? R[0] : q === 2 ? R[clamp(Math.floor(v * 4) + 5, 5, 8)] : R[clamp(Math.floor(v * (B.gp ? 5 : 9) - (B.gp ? 0 : .6)), 0, 8)];
+}
 function paintRegion(rx, ry) {
-  const w = RW * T, h = RH * T, c = canvas(w, h), x2 = c.getContext('2d'), im = x2.createImageData(w, h), d = im.data;
-  const ox = rx * w, oy = ry * h, rgb = {}, H = s => rgb[s] ||= hex(s), ink = hex(INK);
-  const k = (x, y) => kind[at(clamp(x, 0, WW - 1), clamp(y, 0, WH - 1))];
+  const w = RW * T, h = RH * T, c = canvas(w, h), x2 = c.getContext('2d'), im = x2.createImageData(w, h), d = im.data, mask = new Uint8Array(w * h * 4);
+  const ox = rx * w, oy = ry * h, rgb = {}, H = s => rgb[s] ||= hex(s);
+  const k = (x, y) => kind[at(clamp(x, 0, WW - 1), clamp(y, 0, WH - 1))], up = (x, y) => raised[at(clamp(x, 0, WW - 1), clamp(y, 0, WH - 1))];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const wx = ox + x, wy = oy + y, n1 = noise(wx * .7, wy * .7), n2 = noise(wy * 1.9 + 40, wx * 1.9);
-    const B = BIOMES[WORLD[clamp(Math.floor((wy + (n1 - .5) * 26) / h), 0, 2)][clamp(Math.floor((wx + (n2 - .5) * 26) / w), 0, 4)]];
-    const u = (wx + (n2 - .5) * 9) / T - .5, v = (wy + (n1 - .5) * 9) / T - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
-    const k0 = k(i, j), k1 = k(i + 1, j), k2 = k(i, j + 1), k3 = k(i + 1, j + 1), m = K => (k0 === K) * (1 - a) * (1 - b) + (k1 === K) * a * (1 - b) + (k2 === K) * (1 - a) * b + (k3 === K) * a * b;
-    const L = m(LIQ), P = m(PATH); let col;
-    if (L > .5) col = L < .58 ? ink : L < .68 ? H(B.l[2]) : L > .97 && n1 > .45 ? H(B.l[0]) : H(B.l[1]);
-    else if (P > .5) { const q = pattern(B.pp, wx, wy, n2); col = P < .57 ? H(B.p[1]) : H(B.p[q === 1 ? 1 : 0]); }
-    else { const q = pattern(B.gp, wx, wy, n1); col = L > .4 || P > .42 ? H(B.g[1]) : H(B.g[q]); }
-    const o = (y * w + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    const wx = ox + x, wy = oy + y, n1 = noise(wx * .7, wy * .7), n2 = noise(wy * 1.9 + 40, wx * 1.9), id = WORLD[clamp(Math.floor((wy + (n1 - .5) * 26) / h), 0, 2)][clamp(Math.floor((wx + (n2 - .5) * 26) / w), 0, 4)], B = BIOMES[id];
+    const u = (wx + (n2 - .5) * 9) / T - .5, v = (wy + (n1 - .5) * 9) / T - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w0 = (1 - a) * (1 - b), w1 = a * (1 - b), w2 = (1 - a) * b, w3 = a * b;
+    const k0 = k(i, j), k1 = k(i + 1, j), k2 = k(i, j + 1), k3 = k(i + 1, j + 1), m = K => (k0 === K) * w0 + (k1 === K) * w1 + (k2 === K) * w2 + (k3 === K) * w3;
+    const L = m(LIQ), P = m(PATH), G = m(GRASS), U = up(i, j) * w0 + up(i + 1, j) * w1 + up(i, j + 1) * w2 + up(i + 1, j + 1) * w3, jag = (noise(wx * 3.4, wy * 1.2 + 50) - .5) * .3, R = ramp(id); let col;
+    if (L > .5) col = L < .62 ? H(B.l[2]) : n1 > .55 ? H(B.l[0]) : H(B.l[1]);
+    else if (P > .5 + jag) { const q = pattern(B.pp, wx, wy, n2), e = P - jag; col = e < .58 ? H(B.p[1]) : B.pp ? H(B.p[q === 1 ? 1 : 0]) : e < .68 && (wx + wy) % 2 ? H(B.p[1]) : n2 > .74 ? H(B.p[1]) : H(B.p[0]); }
+    else if (L > .4) col = H(B.rk[0]);
+    else if (P > .36 + jag) col = R[0];
+    else if (G > .45 + jag) col = H(B.t[0]);
+    else col = U > .4 && U < .56 ? R[8] : turf(id, wx, wy);
+    const o = (y * w + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; mask[o] = L > .5 ? 0 : 255; mask[o + 1] = U > .5 ? 255 : 0; mask[o + 2] = L * 255; mask[o + 3] = 255;
   }
   x2.putImageData(im, 0, 0);
-  const B = BIOMES[WORLD[ry][rx]], r = mulberry(rx * 31 + ry * 7 + 5); // tufts and flecks
-  for (let n = 0; n < 420; n++) { const x = r() * w | 0, y = r() * h | 0, K = k((ox + x) / T | 0, (oy + y) / T | 0); if (K === LIQ) continue; x2.fillStyle = K === PATH ? B.p[1] : n % 3 ? B.g[1] : B.g[2]; if (K === PATH || B.gp) x2.fillRect(x, y, 2, 1); else { x2.fillRect(x, y, 1, 3); x2.fillRect(x + 2, y - 1, 1, 4); x2.fillRect(x + 4, y, 1, 3); } }
-  // tall grass, drawn over the ground in rows
-  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (k(rx * RW + x, ry * RH + y) === GRASS) x2.drawImage(IMG['g_' + WORLD[ry][rx]][(x * 7 + y * 3) % 3], x * T, y * T - 6);
-  return c;
+  const id = WORLD[ry][rx], B = BIOMES[id], r = mulberry(rx * 31 + ry * 7 + 5), px = (c, x, y, w = 1, h = 1) => { x2.fillStyle = c; x2.fillRect(x | 0, y | 0, w, h); }, R = ramp(id).map(v => `rgb(${v})`), dk = `rgb(${ramp(id)[0].map(v => Math.round(v * .82))})`;
+  for (let n = 0; n < 150; n++) { // sprigs, pebbles and tiny flowers
+    const x = 6 + r() * (w - 20) | 0, y = 6 + r() * (h - 14) | 0, K = k((ox + x) / T | 0, (oy + y) / T | 0); if (K === LIQ || K === GRASS) continue;
+    if (K === PATH) { if (B.pp) continue; px(B.p[1], x, y, 5, 3); px(B.p[0], x + 1, y, 3, 1); px(B.p[1], x + 8, y + 2, 3, 2); continue; }
+    if (B.gp === 'flag' || B.gp === 'plate' || B.gp === 'tile') { px(R[0], x, y, 3, 1); px(R[1], x + 2, y + 1, 4, 1); continue; }
+    if (n % 5 === 0) { const c = B.t[3][n % B.t[3].length]; for (let f = 0; f < 3; f++) { const X = x + f * 5, Y = y + (f % 2) * 4; px(dk, X, Y + 2, 2, 2); px(c, X - 1, Y, 3, 1); px(c, X, Y - 1, 1, 3); } continue; }
+    for (const [a, b, l] of [[0, 2, 2], [2, 0, 5], [4, 1, 4], [6, -1, 6], [8, 1, 4], [10, 2, 3]]) px(n % 3 ? dk : R[8], x + a, y + b, 1, l);
+  }
+  x2.globalCompositeOperation = 'multiply'; // painted shadows, falling to the lower right
+  for (let y = ry * RH - 2; y < (ry + 1) * RH + 2; y++) for (const p of propRows[clamp(y, 0, WH - 1)]) {
+    if (y < 0 || y >= WH) continue; const X = p.X * T - ox, Z = p.Z * T - oy; if (X < -90 || X > w + 90) continue; x2.fillStyle = id === 'caldera' || id === 'observatory' ? '#7a78ac' : '#7f9cc4';
+    if (p.big === 4) { x2.beginPath(); x2.moveTo(X - 44, Z + 30); x2.lineTo(X + 44, Z + 30); x2.lineTo(X + 74, Z + 14); x2.lineTo(X + 74, Z - 22); x2.lineTo(X + 44, Z - 34); x2.lineTo(X - 44, Z - 10); x2.fill(); }
+    else { const s = p.big ? 40 : SHADE[p.img] || 9; x2.beginPath(); x2.ellipse(X + s * .32, Z + s * .18, s * 1.05, s * .72, .12, 0, 7); x2.fill(); if (s > 14) { x2.fillStyle = '#c0d0e4'; x2.beginPath(); x2.ellipse(X + s * .36, Z + s * .2, s * 1.25, s * .9, .12, 0, 7); x2.fill(); } }
+  }
+  x2.globalCompositeOperation = 'source-over';
+  return { c, mask, w, h };
 }
+const SHADE = { tree: 20, blossom: 19, oldtree: 23, mosspine: 19, nightpine: 19, snowpine: 19, coffeetree: 17, palm: 20, puff: 17, giantflower: 14, peak: 17, moonrock: 14, hedge: 15, rampart: 15, shelf: 15, stall: 17, spire: 13, spire2: 15, topiary: 11, scrap: 15, crates: 14, cafetable: 17, camp: 12, sacks: 14 };
+const groundOf = (rx, ry) => { const k = rx + ',' + ry; if (!ground[k]) { const g = ground[k] = paintRegion(rx, ry); if (R3.ok) { g.gl = R3.upload(g.c, g.mask, g.w, g.h); g.mask = null; } else for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (kind[at(rx * RW + x, ry * RH + y)] === GRASS) g.c.getContext('2d').drawImage(IMG['g_' + WORLD[ry][rx]][(x * 7 + y * 3) % 3], x * T, y * T - 6); } return ground[k]; };
 
 // ---------- Roaming creatures ----------
 let roamers = [];
@@ -177,15 +199,15 @@ function drawMotes(x, W, H, fx, t, dt, camx = 0, camy = 0) {
     if (i++ >= count) break; const v = { snow: 22, confetti: 26, page: 12, star: 0, spray: 3 }[fx] ?? 15;
     m.y += (up ? -1 : 1) * v * m.s * dt; m.x += (Math.sin(t * .8 + m.p) * 9 + (fx === 'spray' || fx === 'page' ? 12 : 0)) * dt;
     const X = ((m.x - camx) % (W + 20) + W + 20) % (W + 20) - 10, Y = ((m.y - camy) % (H + 20) + H + 20) % (H + 20) - 10;
-    if (fx === 'star' && Math.sin(t * 2 + m.p * 5) < .2) continue; mote(x, fx, X, Y, t + m.p);
+    if (fx === 'star' && Math.sin(t * 2 + m.p * 5) < .2) continue; mote(x, fx, X, Y, t + m.p, m.s > 1.35 && fx !== 'star' ? 2 : 1);
   }
 }
 const shadow = (x, cx, cy, r) => { x.fillStyle = 'rgba(42,26,46,.28)'; for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - (j / 3.6) ** 2)); x.fillRect(Math.round(cx) - w, Math.round(cy) + j, w * 2, 1); } };
 function drawCreature(x, sp, cx, by, flip, s = 1) { const im = SPR[sp], w = im.width * s, h = im.height * s; x.save(); x.translate(Math.round(cx), Math.round(by)); if (flip) x.scale(-1, 1); x.drawImage(im, -Math.round(w / 2), -h, w, h); x.restore(); }
 
-function drawWorld(x, W, H, pl, t, dt, save) {
+function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is missing
   const camx = Math.round(clamp(pl.px + 12 - W / 2, 0, WW * T - W)), camy = Math.round(clamp(pl.py + 8 - H / 2, 0, WH * T - H));
-  for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) { const X = rx * RW * T - camx, Y = ry * RH * T - camy; if (X < W && Y < H && X + RW * T > 0 && Y + RH * T > 0) x.drawImage(ground[rx + ',' + ry], X, Y); }
+  for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) { const X = rx * RW * T - camx, Y = ry * RH * T - camy; if (X < W && Y < H && X + RW * T > 0 && Y + RH * T > 0) x.drawImage(groundOf(rx, ry).c, X, Y); }
   const x0 = Math.floor(camx / T), y0 = Math.floor(camy / T), x1 = Math.ceil((camx + W) / T), y1 = Math.ceil((camy + H) / T);
   for (let y = y0; y < y1; y++) for (let X = x0; X < x1; X++) if (inside(X, y) && kind[at(X, y)] === LIQ) { // glints
     const s = (X * 37 + y * 91) % 7, ph = (t * .35 + s * .31) % 1; if (ph < .6 && s < 4) { x.fillStyle = BIOMES[regionAt(X, y)].l[2]; const w = Math.round(Math.sin(ph / .6 * Math.PI) * 8); x.fillRect(X * T - camx + 5 + s * 2, y * T - camy + 6 + s * 4, w, 1); if (w > 4) x.fillRect(X * T - camx + 8 + s * 2, y * T - camy + 8 + s * 4, w - 4, 1); }
@@ -203,7 +225,71 @@ function drawWorld(x, W, H, pl, t, dt, save) {
     if (!D.bust) shadow(x, cx, r.py + 20 - camy, SPR[r.sp].width * .32); drawCreature(x, r.sp, cx, r.py + 21 - camy - hop, r.flip);
     if (D.bust) cover(r, r.sp === 'verdrake' ? 4 : 3); else if (!fl && kind[at(r.x, r.y)] === GRASS) cover(r, 2);
   } });
+  if (pal.on) list.push({ y: pal.z * T + 2, f: () => { shadow(x, pal.x * T - camx, pal.z * T + 2 - camy, 12); drawCreature(x, pal.sp, pal.x * T - camx, pal.z * T + 4 - camy - pal.lift() * T, pal.flip, .8); } });
   list.push({ y: pl.py + 22.5, f: body(pl, 'player', pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0) });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   drawMotes(x, W, H, BIOMES[regionAt(pl.x, pl.y)].fx, t, dt, camx, camy);
 }
+
+// ---------- Companion: the first creature in your party walks at your side ----------
+const pal = {
+  on: false, sp: '', x: 0, z: 0, flip: false, ph: 0, go: false, hop: 0, heart: 0, side: 1, rest: 0,
+  lift() { const D = DEX[this.sp]; return (D.fly || D.swim ? .3 + Math.sin(this.ph * 2.4) * .1 : this.go ? Math.abs(Math.sin(this.ph * 10)) * .16 : 0) + Math.sin(clamp(this.hop, 0, 1) * Math.PI) * .5; },
+  spot(pl) { // beside you when you walk up or down, just behind when you walk left or right
+    const d = pl.face || 'down', ux = pl.px / T + .5, uz = pl.py / T + .62, [dx] = DIRS[d], ok = (x, z) => { const X = Math.floor(x), Y = Math.floor(z); return inside(X, Y) && !solid[at(X, Y)] && !npcAt(X, Y); };
+    const side = s => [ux + s * 1.3, uz - .08], opts = dx ? [[ux - dx * 1.35, uz - .12], [ux - dx * .9, uz - .8], [ux, uz - .9]] : [side(this.side), side(-this.side), [ux + this.side * .8, uz - .55], [ux, uz - .9]];
+    const i = opts.findIndex(o => ok(...o)); if (!dx && i === 1) this.side *= -1; return opts[i < 0 ? 0 : i];
+  },
+  snap(pl) { const m = Game.save.party.find(m => m.hp > 0); this.on = !!m; if (m) { this.sp = m.sp; [this.x, this.z] = this.spot(pl); } },
+  update(dt, pl) {
+    const m = Game.save.party.find(m => m.hp > 0); if (!m) { this.on = false; return; } if (!this.on || m.sp !== this.sp) { this.snap(pl); this.hop = 1; }
+    const [tx, tz] = this.spot(pl), dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz); this.ph += dt; this.hop = Math.max(0, this.hop - dt * 2.2); this.heart = Math.max(0, this.heart - dt);
+    if (d > 7) return this.snap(pl); this.go = d > (this.go ? .05 : .22);
+    if (this.go) { const s = Math.min(d, dt * clamp(d * 13, 2.6, 18)); this.x += dx / d * s; this.z += dz / d * s; this.rest = 0; if (Math.abs(dx) > .12) this.flip = dx > 0; else if (!DIRS[pl.face || 'down'][0]) this.flip = this.x < pl.px / T + .5; else this.flip = DIRS[pl.face][0] > 0; }
+    else if ((this.rest += dt) > 7) { this.rest = 0; this.hop = 1; this.flip = !this.flip; }
+  },
+};
+
+// ---------- 2.5D scene ----------
+const VARIANT = { tree: ['tree', 'tree2'] }, tintCache = {}, fogOf = id => ({ c: R3.c01(BIOMES[id].sky[1]), a: 17, b: 26 });
+const tintFor = (x, z, k = .09) => { const n = (Math.imul(x * 73 | 0, 31) + Math.imul(z * 91 | 0, 17) >>> 0) % 97 / 97; return [1 - k + n * k * 1.6, 1 - k * .5 + n * k, 1 - k * .6 + (1 - n) * k]; };
+let outer = null;
+function outerRing() { // scenery beyond the edge of the map, so it never looks like a board
+  const o = [], r = mulberry(99); for (let y = -7; y < WH + 5; y++) for (let x = -12; x < WW + 12; x++) { if (inside(x, y)) continue; const id = regionAt(clamp(x, 0, WW - 1), clamp(y, 0, WH - 1)); if (id === 'wharf' && y >= WH) continue; if ((x + y) % 2 || r() < .15) continue; const w = BIOMES[id].walls; o.push({ n: w[r() < .7 ? 0 : 1], x: x + .5 + (r() - .5) * .5, z: y + .5 + (r() - .5) * .3, s: 1 + r() * .35 }); } return o;
+}
+const standing = (im, px, py, o = {}) => ({ im, x: px / T + .5, z: py / T + .66, ...o });
+function drawWorld3D(x, W, H, pl, t, dt, save) {
+  const Q = Math.min(Game.Q, Game.cap), ux = pl.px / T + .5, uz = pl.py / T + .5, half = W / T * .5, here = regionAt(pl.x, pl.y), fog = fogOf(here), gait = [0, 1, 0, 2]; outer ||= outerRing();
+  const cam = R3.aim(W, H, { x: clamp(ux, half * .8, WW - half * .8), y: .45, z: clamp(uz - .2, 5, WH - 3.5), D: 15, p: .86, foc: 15 * T });
+  const zFar = R3.unproject(W / 2, 0)[1] - 1.5, zNear = R3.unproject(W / 2, H)[1] + 3.2, sees3 = (X, Z, m = 2.4) => { if (Z < zFar || Z > zNear) return false; const d = cam.s * cam.ey - cam.c * (Z - cam.ez); return Math.abs(X - cam.ex) < W / 2 / cam.foc * d + m; };
+  for (let y = Math.max(0, Math.floor(zFar)); y <= Math.min(WH - 1, Math.ceil(zNear)); y++) {
+    for (const p of propRows[y]) { if (!sees3(p.X, p.Z, p.big ? 4 : 2)) continue; if (p.stone) { R3.put(save.sigils[p.stone] ? 'stone1' : 'stone0', p.X, 0, p.Z); continue; } const v = VARIANT[p.img], n = v ? v[(p.x + y) % v.length] : p.img; R3.put(n, p.X, p.up ? R3.PH : 0, p.Z, p.big || p.img === 'camp' || p.img === 'sign' ? 1 : .94 + (p.x * 7 + y * 3) % 10 * .02, p.big ? undefined : tintFor(p.X, p.Z)); if (p.img === 'm_windmill') R3.put('sails', p.X, 2.55, p.Z + 1.12); }
+    for (let X = Math.max(0, Math.floor(cam.ex - 24)); X < Math.min(WW, cam.ex + 24); X++) if (kind[at(X, y)] === GRASS && sees3(X + .5, y + .5, 1)) { const id = regionAt(X, y), c = tintCache[id] ||= [R3.c01(BIOMES[id].t[2]).map(v => v * 1.02), BIOMES[id].t[3].map(R3.c01)], k = .94 + (X * 5 + y * 3) % 4 * .03; R3.put('grass', X + .5, 0, y + .5, 1, c[0].map(v => v * k)); if ((X * 7 + y * 5) % 3 === 0) R3.put('tips', X + .5, 0, y + .5, 1, c[1][(X + y * 3) % c[1].length]); }
+  }
+  for (const o of outer) if (sees3(o.x, o.z)) R3.put(VARIANT[o.n]?.[0] || o.n, o.x, R3.PH, o.z, o.s, tintFor(o.x, o.z));
+  for (const p of pickups) if (!save.got[p.key] && sees3(p.x, p.y)) R3.put('parcel', p.x + .5, Math.abs(Math.sin(t * 2 + p.x)) * .06, p.y + .5);
+  const beasts = roamers.filter(r => sees3(r.px / T + .5, r.py / T + .5)), cards = [], skirt = (sp, X, Z, n) => { const id = HOME[sp], c = R3.c01(BIOMES[id].t[2]); for (let i = 0; i < n; i++) R3.put('grass', X + (i - (n - 1) / 2) * .82, 0, Z + .3, .95, c); };
+  for (const r of beasts) { const D = DEX[r.sp], fl = D.fly || D.swim; if (D.bust) skirt(r.sp, r.px / T + .5, r.py / T + .6, r.sp === 'verdrake' ? 4 : 2); cards.push(standing(SPR[r.sp], r.px, r.py, { flip: r.flip, lift: fl ? .35 + Math.sin(r.ph * 2.4) * .12 : r.moving ? Math.abs(Math.sin(r.ph * 9)) * .18 : 0, tilt: r.moving && !fl ? Math.sin(r.ph * 9) * .05 : 0, sy: 1 + (r.moving || fl ? 0 : Math.sin(r.ph * 3) * .015), r: SPR[r.sp].width / T * .32, none: D.bust })); }
+  if (pal.on && !Bout.on) { const D = DEX[pal.sp]; if (D.bust) skirt(pal.sp, pal.x, pal.z - .05, pal.sp === 'verdrake' ? 3 : 2); cards.push({ im: SPR[pal.sp], x: pal.x, z: pal.z, s: .8, flip: pal.flip, lift: pal.lift(), tilt: pal.go && !(D.fly || D.swim) ? Math.sin(pal.ph * 10) * .06 : 0, sy: 1 + (pal.go ? 0 : Math.sin(pal.ph * 3) * .02), r: SPR[pal.sp].width / T * .26, none: D.bust }); }
+  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 8 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
+  cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36 }));
+
+  R3.begin(Q, fog.c); R3.flush(t, fog, [ux, uz + .1, 1], { sails: -t * .7 }); R3.planes(t, fog);
+  for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) {
+    const z0 = ry * RH, z1 = z0 + RH, x0 = rx * RW, x1 = x0 + RW; if (z1 < zFar || z0 > zNear || x1 < cam.ex - 26 || x0 > cam.ex + 26) continue;
+    const id = WORLD[ry][rx], B = BIOMES[id], g = groundOf(rx, ry).gl, R = [x0, z0, x1, z1], a = R3.c01(B.rk[0]), b = R3.c01(B.rk[1]), sea = id === 'wharf';
+    R3.plane(0, R, 0, { g }); R3.plane(6, R, R3.PH, { g }); for (let i = 1; i < 6; i++) R3.plane(2, R, R3.PH * i / 6, { g, a, b, col: [0, 0, 0, .25 + i * .13] }); for (let i = 1; i < 4; i++) R3.plane(1, R, R3.WET * i / 4, { g, a, b, col: [0, 0, 0, .9 - i * .25] });
+    R3.plane(3, sea ? [x0, z0, x1, z1 + 14] : R, R3.WET, { g, a: R3.c01(B.l[0]), b: R3.c01(B.l[1]), c: R3.c01(B.l[2]), wet: sea ? (RH + 14) / RH : 1 });
+    const col = [...R3.c01(B.g[1]), 1], e = (...q) => R3.plane(5, q, R3.PH, { col }); if (!ry) e(x0 - (rx ? 0 : 20), -16, x1 + (rx < 4 ? 0 : 20), 0); if (ry === 2 && !sea) e(x0 - (rx ? 0 : 20), WH, x1 + (rx < 4 ? 0 : 20), WH + 14); if (!rx) e(-20, z0, 0, z1); if (rx === 4) e(WW, z0, WW + 20, z1);
+  }
+  R3.blend(true); for (const o of cards) if (!o.none) R3.disc(o.x, o.z - .04, o.r, o.r * .5, o.lift ? .26 : .36);
+  for (const p of propRows.slice(Math.max(0, Math.floor(zFar)), Math.ceil(zNear)).flat()) if (p.img === 'camp') for (const q of [1.9, 1.2]) R3.disc(p.X, p.Z + .1, q, q * .8, .16 + Math.sin(t * 5) * .03, [1, .86, .45]);
+  R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, 0, 0, W, H);
+
+  const over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
+  for (const n of npcs) { const X = n.px / T + .5, Z = n.py / T + .6; if (!sees3(X, Z)) continue; if (n.alert > 0) over(X, 2, Z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 6, b - 12, 12, 16); x.fillStyle = CREAM; x.fillRect(a - 5, b - 11, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(a - 1, b - 9, 2, 6); x.fillRect(a - 1, b - 1, 2, 2); }); else if (n.warden && !save.sigils[n.warden]) over(X, 1.95 + Math.sin(t * 3) * .07, Z, (a, b) => mote(x, 'star', a, b, t, 1)); }
+  for (const p of pickups) if (!save.got[p.key] && (t + p.x) % 2 < .5 && sees3(p.x, p.y)) over(p.x + .8, .6, p.y + .5, (a, b) => mote(x, 'star', a, b, t));
+  if (pal.on && pal.heart > 0) over(pal.x, SPR[pal.sp].height * .8 / T * .9 + 1.6 - pal.heart * .3, pal.z, (a, b) => mote(x, 'heart', a, b, t, 1));
+  drawMotes(x, W, H, BIOMES[here].fx, t, dt, pl.px, pl.py * .75);
+}
+const drawWorld = (...a) => (R3.ok && !R3.lost() ? drawWorld3D : drawWorld2D)(...a);

@@ -5,13 +5,13 @@ const pl = { x: 0, y: 0, px: 0, py: 0, tx: -1, ty: -1, dir: 'down', moving: fals
 const sigils = () => Object.keys(Game.save.sigils).length;
 
 const Game = {
-  save: blank(), mode: 'title', W: 360, H: 240, unit: 1, script: 0, region: '', muted: false,
+  save: blank(), mode: 'title', W: 360, H: 240, unit: 1, Q: 1, cap: 4, script: 0, region: '', muted: false,
   store() { const s = this.save; if (!s.started) return; s.x = pl.x; s.y = pl.y; s.dir = pl.dir; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} },
   load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && s.started ? { ...blank(), ...s } : null; } catch { return null; } },
   toggleSound() { this.muted = !this.muted; Sound.mute(this.muted); try { localStorage.setItem(KEY + '-mute', this.muted ? '1' : ''); } catch {} UI.toast(this.muted ? 'Sound off' : 'Sound on'); },
   press(k) { if (this.mode !== 'world' || this.script || pl.moving) return; if (k === 'a') this.run(interact); if (k === 'b' && !matchMedia('(pointer:coarse)').matches) this.run(mainMenu); },
   async run(fn, ...a) { if (this.script) return; this.script++; try { await fn(...a); } finally { this.script--; if (this.mode === 'world' && !this.script) this.store(); } },
-  place(x, y, dir = 'down') { Object.assign(pl, { x, y, px: x * T, py: y * T, tx: -1, ty: -1, dir, moving: false }); stockRoamers(pl, true); this.enter(); },
+  place(x, y, dir = 'down') { Object.assign(pl, { x, y, px: x * T, py: y * T, tx: -1, ty: -1, dir, face: dir, moving: false }); stockRoamers(pl, true); this.enter(); pal.snap(pl); },
   enter() { const id = regionAt(pl.x, pl.y); if (id === this.region) return; const first = this.region; this.region = id; document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]); Sound.play(id); if (this.mode === 'world') UI.toast(`<strong>${BIOMES[id].n}</strong>${BIOMES[id].sp ? `<span>Home of ${this.save.seen[BIOMES[id].sp] ? DEX[BIOMES[id].sp].n : 'something unseen'}</span>` : ''}`); return first; },
 };
 
@@ -20,8 +20,8 @@ const cv = $('#screen'), cx2 = cv.getContext('2d');
 function resize() {
   const dpr = window.devicePixelRatio || 1, host = $('#stage').getBoundingClientRect(), aw = host.width * dpr, ah = host.height * dpr;
   let s = Math.max(1, Math.min(Math.floor(aw / 340), Math.floor(ah / 236))); if (aw / s < 300 || ah / s < 200) s = Math.max(.5, Math.min(aw / 320, ah / 220));
-  Game.W = Math.min(520, Math.floor(aw / s / 2) * 2); Game.H = Math.min(380, Math.floor(ah / s / 2) * 2); Game.unit = s / dpr;
-  cv.width = Game.W; cv.height = Game.H; const w = Game.W * s / dpr, h = Game.H * s / dpr;
+  Game.W = Math.min(520, Math.floor(aw / s / 2) * 2); Game.H = Math.min(380, Math.floor(ah / s / 2) * 2); Game.unit = s / dpr; Game.Q = s >= 1 ? Math.min(4, s) : 1;
+  cv.width = Math.round(Game.W * Game.Q); cv.height = Math.round(Game.H * Game.Q); const w = Game.W * s / dpr, h = Game.H * s / dpr;
   $('#frame').style.width = w + 'px'; $('#frame').style.height = h + 'px'; $('#frame').style.setProperty('--f', clamp(Math.min(11.5 * s / dpr, w / 24, h / 25), 16, 34) + 'px'); cx2.imageSmoothingEnabled = false;
 }
 
@@ -35,7 +35,7 @@ function movePlayer(dt) {
   const d = Object.keys(DIRS).find(k => held[k] && k === pl.last) || Object.keys(DIRS).find(k => held[k]); if (!d) { pl.hold = 0; return; }
   pl.last = d; if (pl.dir !== d) { pl.dir = d; pl.hold = .07; } if ((pl.hold -= dt) > 0) return;
   const x = pl.x + DIRS[d][0], y = pl.y + DIRS[d][1], r = roamerAt(x, y); if (r) { Game.run(meet, r); return; }
-  if (!blocked(x, y)) { pl.tx = x; pl.ty = y; pl.moving = true; }
+  if (!blocked(x, y)) { pl.face = d; pl.tx = x; pl.ty = y; pl.moving = true; }
 }
 let sinceWild = 0;
 function arrived() {
@@ -101,11 +101,16 @@ async function interact() {
   const [dx, dy] = DIRS[pl.dir], x = pl.x + dx, y = pl.y + dy, n = npcAt(x, y), th = things.get(at(x, y)), r = roamerAt(x, y), S = Game.save;
   if (r) return meet(r);
   if (n) { n.dir = OPP[pl.dir]; Sound.fx('blip'); if (n.warden) await fightWarden(n); else if (n.trainer) await (S.beaten[n.key] ? UI.say(n.line[2], { name: n.name }) : fightTrainer(n)); else if (n.text) await UI.say(n.text, { name: n.name }); else await TALK[n.key](n); return; }
+  if (!th && pal.on) { const a = pal.x - pl.px / T - .5, b = pal.z - pl.py / T - .6, d = Math.hypot(a, b); if (d < 2 && (a * dx + b * dy) / d > .6) return petPal(); }
   if (!th) { if (inside(x, y) && kind[at(x, y)] === LIQ) await UI.say({ caldera: 'Lava. You decide against it.', archive: 'A pool of ink. Somebody has dipped a very large pen in it.', coffee: 'The stream is coffee. Actual coffee.', rustworks: 'Green coolant. It hums a little.' }[Game.region] || 'The water is clear and not at all your size of deep.'); return; }
   if (th.type === 'say') await UI.say(th.text);
   if (th.type === 'stone') { const b = HOME[th.sp]; await UI.say(S.sigils[b] ? `The ${BIOMES[b].sig} stone. It is warm.` : `A dark stone, carved with the name ${BIOMES[b].n}.`); }
   if (th.type === 'camp') { const id = th.id || 'hub'; healAll(); S.rest = id; const fresh = !S.camps[id]; S.camps[id] = 1; Sound.fx('heal'); await UI.say(id === 'hub' ? 'The fountain water is cold and bright. Everyone feels wonderful.' : `You rest by the lantern. Everyone is back on their feet.${fresh ? ' You can now travel here from the map.' : ''}`); }
 }
+
+const PAL_LINES = {
+  tomewing: 'It flips itself open to a page about you. The handwriting is lovely.', grumbeard: 'It grumbles. It is a fond sort of grumble.', umbrasol: 'It glows a little warmer on your side.', bubbird: 'It stares at you, blows one perfect bubble, and looks proud.', shagroot: 'You find a twig in its fur. It lets you keep it.', bowlerfin: 'It tips its hat. You have known each other for some time, after all.', clawnival: 'Six hands, six high-fives.', bloomonitor: 'It picks one of its own petals and tucks it in your hat.', quereel: 'It curls into a question mark. The question seems to be: are we there yet?', baristowl: 'It hands you a tiny cup. Exactly how you like it.', tinwick: 'It has tightened a button on your coat without asking.', regalion: 'It nods. You have been granted the title of Walking Companion.', verdrake: 'It leans its great head on your shoulder. You manage not to fall over.', posybelle: 'It hums, and a daisy opens by your foot.' };
+async function petPal() { const m = Game.save.party.find(m => m.hp > 0); pal.hop = 1; pal.heart = 2.4; Sound.fx('join'); await UI.say(m.hp < maxHp(m) * .35 ? `${DEX[m.sp].n} is worn out, but it is keeping up with you.` : PAL_LINES[m.sp], { name: DEX[m.sp].n }); }
 
 // ---------- Opening and ending ----------
 async function intro() {
@@ -170,18 +175,21 @@ async function title(saved) {
 }
 const TITLE_ROW = ['umbrasol', 'bowlerfin', 'regalion', 'shagroot', 'clawnival', 'grumbeard', 'baristowl', 'bloomonitor', 'tinwick', 'bubbird', 'tomewing', 'quereel'];
 function drawTitle(x, W, H, t, dt) {
-  const ids = WORLD.flat().filter(k => k !== 'hub'), id = ids[(t / 7 | 0) % ids.length]; x.drawImage(backdrop(id, W, H, Math.round(H * .6)), 0, 0, Math.ceil(W / 2) * 2, Math.ceil(H / 2) * 2);
+  const ids = WORLD.flat().filter(k => k !== 'hub'), id = ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * .42), t);
   document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]);
-  const gap = 78, span = gap * TITLE_ROW.length, y = Math.round(H * .78); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 60, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); shadow(x, X, y, SPR[k].width * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left); });
+  const gap = 84, span = gap * TITLE_ROW.length, y = Math.round(H * .76); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 70, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); if (X > W + 60) return; shadow(x, X, y, SPR[k].width * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left); });
   drawMotes(x, W, H, BIOMES[id].fx, t, dt);
 }
 
 // ---------- Main loop ----------
 let last = 0, clock = 0, saveT = 0;
+let slow = 0; // if frames run long, draw the 3D layer at a lower resolution
+function pace(ms) { if (document.hidden || ms > 400) return; slow = clamp(slow + (ms > 30 ? 1 : -1.5), 0, 60); if (slow === 60 && Game.cap > .75) { Game.cap = Math.max(.75, Math.min(Game.cap, Game.Q) * .7); slow = 0; } }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += dt; const { W, H } = Game; cx2.imageSmoothingEnabled = false; Bout.tick(dt);
+  pace(now - last);
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += dt; const { W, H, Q } = Game; cx2.setTransform(Q, 0, 0, Q, 0, 0); cx2.imageSmoothingEnabled = false; Bout.tick(dt);
   if (Bout.on) Bout.draw(cx2, W, H, clock, dt);
-  else if (Game.mode === 'world') { movePlayer(dt); if (!Game.script) updateRoamers(dt, pl); drawWorld(cx2, W, H, pl, clock, dt, Game.save); if ((saveT += dt) > 8 && !Game.script && !pl.moving) { saveT = 0; Game.store(); } }
+  else if (Game.mode === 'world') { movePlayer(dt); pal.update(dt, pl); if (!Game.script) updateRoamers(dt, pl); drawWorld(cx2, W, H, pl, clock, dt, Game.save); if ((saveT += dt) > 8 && !Game.script && !pl.moving) { saveT = 0; Game.store(); } }
   else drawTitle(cx2, W, H, clock, dt);
   if (!Bout.on && Bout.wipe > 0) { cx2.fillStyle = INK; for (let i = 0; i < 8; i++) { const w = Math.ceil(W * Bout.wipe); cx2.fillRect(i % 2 ? W - w : 0, Math.floor(i * H / 8), w, Math.ceil(H / 8)); } }
   $('#menuBtn').hidden = Bout.on || Game.mode !== 'world' || !!Game.script;
@@ -189,8 +197,10 @@ function frame(now) {
 }
 async function boot(data) {
   try { Game.muted = !!localStorage.getItem(KEY + '-mute'); Sound.mute(Game.muted); } catch {}
-  await Promise.all([loadSprites(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) { ground[x + ',' + y] = paintRegion(x, y); $('#loading i').style.width = (y * 5 + x + 1) / 15 * 100 + '%'; await new Promise(r => setTimeout(r)); }
+  await Promise.all([loadSprites(), ATLAS_IMG.decode().catch(() => {}), R3.ok && R3.load(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
+  const saved0 = Game.load(), first = [[2, 1], saved0 && [Math.floor(saved0.x / RW), Math.floor(saved0.y / RH)], [1, 1], [3, 1], [2, 0], [2, 2]].filter(Boolean);
+  for (let i = 0; i < first.length; i++) { groundOf(...first[i]); $('#loading i').style.width = (i + 1) / first.length * 100 + '%'; await new Promise(r => setTimeout(r)); }
+  const rest = WORLD.flatMap((r, y) => r.map((_, x) => [x, y])), more = () => { const q = rest.shift(); if (!q) return; groundOf(...q); setTimeout(more, 120); }; setTimeout(more, 1500); // paint the far lands while the title shows
   $('#loading').remove(); bindPad(); resize(); new ResizeObserver(resize).observe($('#stage')); $('#menuBtn').onclick = () => { Sound.start(); if (!pl.moving) Game.run(mainMenu); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Sound.start(), { once: true });
   addEventListener('pagehide', () => { if (!Bout.on) Game.store(); }); Sound.play('meadow'); requestAnimationFrame(frame); title(Game.load() || (data && data.save && data.save.started ? data.save : null));

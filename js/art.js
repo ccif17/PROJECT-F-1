@@ -207,6 +207,7 @@ function mote(x, k, px, py, t, s = 1) {
     case 'spark': r(w ? '#ffffff' : '#ffd978', -1, -1, 2, 1); r('#ee8a3a', 1, 0, 1, 1); break;
     case 'steam': x.globalAlpha *= .5; r('#fffaf0', -2, -2, 4, 3); r('#fffaf0', 0, -4, 3, 3); x.globalAlpha = 1; break;
     case 'bolt': r(INK, -4, -4, 8, 8); r('#c3c9d0', -3, -3, 6, 6); r(INK, -1, -1, 2, 2); break;
+    case 'heart': for (const [c, d] of [[INK, 1], ['#ff6a78', 0]]) { r(c, -4 - d, -3 - d, 3 + 2 * d, 4 + 2 * d); r(c, 1 - d, -3 - d, 3 + 2 * d, 4 + 2 * d); r(c, -3 - d, -2, 6 + 2 * d, 4 + d); r(c, -2 - d, 2, 4 + 2 * d, 1 + d); r(c, -1, 3, 2, 1 + d); } r('#ffd0d4', -3, -2, 1, 2); break;
     case 'orb': r('#73599b', -3, -3, 6, 6); r('#bfb0e4', -2, -2, 4, 4); r('#ffffff', -1, -2, 2, 2); break;
     case 'bump': r('#ffffff', -4, -1, 8, 2); r('#ffffff', -1, -4, 2, 8); r('#f6cf5b', -2, -2, 4, 4); break;
   }
@@ -214,7 +215,11 @@ function mote(x, k, px, py, t, s = 1) {
 const TYPEFX = { Ember: 'flame', Tide: 'drop', Leaf: 'leaf', Mystic: 'orb', Steel: 'bolt', Revel: 'note', Plain: 'bump' };
 
 const SPR = {}, FOLK = {}; // creature images / cached people
-const loadSprites = () => Promise.all(ORDER.map(k => new Promise((ok, no) => { const i = new Image(); i.onload = () => { SPR[k] = i; ok(); }; i.onerror = () => no(new Error('sprite ' + k)); i.src = `sprites/${k}.png`; })));
+const loadSprites = () => Promise.all(ORDER.map(k => new Promise((ok, no) => { const i = new Image(); i.onload = () => { SPR[k] = i; ok(); }; i.onerror = () => no(new Error('sprite ' + k)); i.src = SPRITE_DATA[k]; })));
+const tufts = {};
+/** The tall-grass card tinted for a biome, as a 2D image (for bouts). */
+function tuft(id) { if (!tufts[id]) { const c = canvas(24, 32), x = c.getContext('2d'), i = TILE3D.grass; x.drawImage(ATLAS_IMG, i % 8 * 32, (i >> 3) * 32, 24, 32, 0, 0, 24, 32); x.globalCompositeOperation = 'multiply'; x.fillStyle = BIOMES[id].t[2]; x.fillRect(0, 0, 24, 32); x.globalCompositeOperation = 'destination-in'; x.drawImage(ATLAS_IMG, i % 8 * 32, (i >> 3) * 32, 24, 32, 0, 0, 24, 32); tufts[id] = c; } return tufts[id]; }
+const ATLAS_IMG = new Image(); ATLAS_IMG.src = ATLAS3D;
 const IMG = {}; // props
 function buildArt() {
   for (const k in PROPS) IMG[k] = PROPS[k]();

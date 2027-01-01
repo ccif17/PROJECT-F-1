@@ -1,7 +1,8 @@
-// Dev check: node tools/check.js <part>   part: world | balance | play1 | play2 | phone <outdir>
+// Dev check: node tools/check.js <part>   part: world | balance | play1 | play2 | pal | flat | phone <outdir>
 const { chromium, devices } = require('playwright'), path = require('path'), part = process.argv[2], out = process.argv[3];
 (async () => {
   const b = await chromium.launch(), p = await (await b.newContext(part === 'phone' ? devices['iPhone 13'] : {})).newPage(), errs = []; p.setDefaultTimeout(9000);
+  if (part === 'flat' || part === 'play2') await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === 'webgl2' ? null : g.call(this, k, ...a); }; });
   p.on('pageerror', e => errs.push(e.stack)); const sane = (ok, m) => { if (!ok) errs.push(m); };
   const setup = lv => p.evaluate(lv => { document.querySelector('.start')?.remove(); handlers.length = 0; $('#title').hidden = true; Game.mode = 'world'; SPEED = 40; Game.save = { ...blank(), started: true }; Game.save.party.push(newMon('shagroot', lv)); const [x, y] = centre('hub'); Game.place(x, y + 3); }, lv);
   const mash = async (until, ms = 45000) => { const t = Date.now(); while (!await p.evaluate(until)) { if (Date.now() - t > ms) throw Error('stuck: ' + until + ' ' + await p.evaluate(() => $('#ui').innerText + '|' + $('#dlg').innerText)); if (!await p.evaluate(() => { const b = document.querySelectorAll('.moves .item'); if (!b.length) return false; const f = Bout.side.foe.m, me = Bout.side.me.m, v = movesOf(me).map(id => MOVES[id][2] * effect(MOVES[id][1], DEX[f.sp].t) * (MOVES[id][1] === DEX[me.sp].t ? 1.25 : 1)); b[v.indexOf(Math.max(...v))].click(); return true; })) await p.keyboard.press('z'); await p.waitForTimeout(8); } };
@@ -28,6 +29,15 @@ const { chromium, devices } = require('playwright'), path = require('path'), par
       await p.evaluate(() => { const [x, y] = centre('archive'); Game.place(x, y + 2); roamers = []; }); const y0 = await p.evaluate(() => pl.y); await p.keyboard.down('ArrowDown'); await p.waitForTimeout(700); await p.keyboard.up('ArrowDown'); sane(await p.evaluate(() => pl.y) > y0, 'did not walk');
       console.log('frame ms', await p.evaluate(() => { const t = performance.now(); for (let i = 0; i < 60; i++) drawWorld(cx2, Game.W, Game.H, pl, i / 60, .016, Game.save); return ((performance.now() - t) / 60).toFixed(2); }));
       await p.evaluate(() => Game.store()); await p.reload(); await p.waitForSelector('.start'); sane((await p.innerText('.start')).includes('Continue'), 'no continue'); await p.keyboard.press('z'); await p.waitForFunction(() => Game.mode === 'world'); sane(await p.evaluate(() => sigils() === 14 && Game.save.party.length === 6), 'reload lost state');
+    }
+    if (part === 'pal' || part === 'flat') {
+      sane(await p.evaluate(() => R3.ok) === (part === 'pal'), 'wrong renderer'); await setup(12);
+      const r = await p.evaluate(async () => { // walk a long random route through every land; the companion must stay close and out of solid things
+        let far = 0, inWall = 0, n = 0; sees = () => false; wildBout = async () => {}; const lands = WORLD.flat();
+        for (const id of lands) { const [x, y] = centre(id); Game.place(x, y + (id === 'hub' ? 3 : 1)); roamers = []; for (let i = 0; i < 160; i++) { for (const k in DIRS) held[k] = false; held[Object.keys(DIRS)[(i >> 4) * 7 % 4]] = true; movePlayer(.033); pal.update(.033, pl); n++; if (Math.hypot(pal.x - pl.px / T - .5, pal.z - pl.py / T - .6) > 2.6) far++; if (solid[at(Math.floor(pal.x), Math.floor(pal.z))]) inWall++; } } for (const k in DIRS) held[k] = false;
+        const [x, y] = centre('hub'); Game.place(x, y + 3); const t = performance.now(); for (let i = 0; i < 40; i++) drawWorld(cx2, Game.W, Game.H, pl, i / 30, .03, Game.save); return { steps: n, far, inWall, drawMs: +((performance.now() - t) / 40).toFixed(1) };
+      }); console.log(JSON.stringify(r)); sane(r.far < r.steps * .02, 'companion lags'); sane(r.inWall < r.steps * .1, 'companion in walls');
+      await p.evaluate(() => { Game.save.party[0].hp = 0; pal.update(.03, pl); }); sane(await p.evaluate(() => !pal.on), 'tuckered-out companion still walking'); await p.evaluate(() => { Game.save.party.push(newMon('verdrake', 9)); pal.update(.03, pl); }); sane(await p.evaluate(() => pal.on && pal.sp === 'verdrake'), 'next in line should walk'); if (out) await p.screenshot({ path: path.join(out, part + '.png') });
     }
     if (part === 'phone') {
       const shot = n => p.screenshot({ path: path.join(out, 'p_' + n + '.png') }); await p.waitForTimeout(300); await shot('title'); await setup(20); await p.evaluate(() => { SPEED = 20; const [x, y] = centre('coffee'); Game.place(x - 1, y + 1); document.querySelectorAll('.toast').forEach(e => e.remove()); Game.save.party.push(newMon('tomewing', 20), newMon('verdrake', 18)); ORDER.forEach(k => { Game.save.seen[k] = 1; }); }); await p.waitForTimeout(200); await shot('world');

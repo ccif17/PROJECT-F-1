@@ -24,18 +24,42 @@ function backdrop(id, W, H, hz) { // painted at half resolution to match the dou
 }
 function platform(x, B, cx, cy, rx, ry) { const e = (r, s, dy, c) => { x.fillStyle = c; for (let j = -s; j <= s; j += 2) { const w = Math.round(r * Math.sqrt(Math.max(0, 1 - (j / s) ** 2)) / 2) * 2; x.fillRect(cx - w, cy + j + dy, w * 2, 2); } }; e(rx + 2, ry + 2, 4, INK); e(rx, ry, 4, B.p[1]); e(rx, ry, 0, B.p[0]); e(rx - 14, ry - 6, 0, B.p[1]); e(rx - 18, ry - 8, 0, B.p[0]); }
 
-Bout.layout = (W, H) => { const ui = Math.min(H * .34, $('#dlg').offsetHeight / (Game.unit || 1) || 70), f = H - ui; return { foe: [Math.round(W * .74), Math.round(f * .66)], me: [Math.round(W * .25), Math.round(f + 8)], hz: Math.round(f * .5), f }; };
+// Bout stage: a low camera in a small 3D clearing of the biome, drifting slightly.
+const stages = {};
+function stage(id) {
+  if (stages[id]) return stages[id]; const B = BIOMES[id], r = mulberry(id.length * 91 + id.charCodeAt(1)), w = 40 * T, h = 24 * T, c = canvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h), items = [];
+  for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) im.data.set([...turf(id, X + 900, y + 400), 255], (y * w + X) * 4); x.putImageData(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = '#8fa4c8'; const add = (n, X, d, s = 1, big) => { items.push({ n, x: X, d, s }); const q = (big ? 48 : 20) * s; x.beginPath(); x.ellipse((X + 20) * T + q * .3, h - d * T + 2, q * 1.15, q * .6, 0, 0, 7); x.fill(); };
+  if (B.mark) add('m_' + B.mark, -2.4, 15, 1.15, 1); else { add('lab', -3, 14.5, 1, 1); add('shop', 3.4, 15, 1, 1); }
+  for (const [d, step] of [[13.2, 1.5], [17.5, 1.3], [20.5, 1.2]]) for (let X = -14; X < 15; X += step * (.8 + r() * .5)) { if (d < 17 && X > -5.3 && X < (B.mark ? .5 : 6)) continue; const w = B.walls[r() < .68 ? 0 : 1]; add(w, X, d + r() * .8, 1.05 + r() * .3); }
+  for (let i = 0; i < 9; i++) add(pickOf2(B.props, r), (r() < .5 ? -1 : 1) * (3.6 + r() * 4), 8.5 + r() * 3.5, .85);
+  const grass = []; for (let i = 0; i < 9; i++) { const X = -8 + r() * 16, d = 8.4 + r() * 3; for (let k = 0; k < 3; k++) grass.push([X + k, d]); }
+  return stages[id] = { items, grass, g: R3.upload(c, new Uint8Array([255, 0, 0, 255]), 1, 1) };
+}
+const skies = {};
+function sky(id, W, hz) { const k = [id, W, hz].join(); if (skies[k]) return skies[k]; const c = canvas(W, hz + 8), x = c.getContext('2d'), [a, b] = BIOMES[id].sky.map(hex), r = mulberry(7); for (let y = 0; y < hz + 8; y++) { const f = Math.min(1, Math.floor(y / hz * 12) / 11); x.fillStyle = `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * f))})`; x.fillRect(0, y, W, 1); }
+  if (id === 'observatory') { x.fillStyle = '#ffe27a'; for (let i = 0; i < 60; i++) x.fillRect(r() * W, r() * hz, r() < .2 ? 2 : 1, 1); } else if (id !== 'caldera') { x.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 7; i++) { const X = r() * W, Y = r() * hz * .6; for (let j = 0; j < 4; j++) x.fillRect(X + j * 7 - r() * 8, Y + (j % 2) * 3, 20 + r() * 24, 5); } } return skies[k] = c; }
+function drawArena(x, W, H, id, hz, t, pads) {
+  if (!R3.ok || R3.lost()) { x.drawImage(backdrop(id, W, H, hz), 0, 0, Math.ceil(W / 2) * 2, Math.ceil(H / 2) * 2); return null; }
+  const S = stage(id), B = BIOMES[id], foc = H * 1.1, p = .1, ey = 1.5, D = 8, view = sx => R3.aim(W, H, { x: sx, y: ey - D * Math.sin(p), z: -D * Math.cos(p), D, p, foc, oy: H / 2 - foc * Math.tan(p) - hz, near: .5 }), fog = { c: R3.c01(B.sky[1]), a: 13, b: 20 };
+  view(0); const spots = pads && pads.map(q => R3.unproject(q[0], q[1])); view(Math.sin(t * .35) * .22); x.drawImage(sky(id, W, hz), 0, 0); R3.begin(Math.min(Game.Q, Game.cap), null);
+  for (const o of S.items) R3.put(o.n, o.x, 0, -o.d, o.s); if (B.mark === 'windmill') R3.put('sails', -2.4, 2.93, -13.7, 1.15); const gc = R3.c01(B.t[2]); for (const [X, d] of S.grass) R3.put('grass', X, 0, -d, 1, gc);
+  R3.flush(t, fog, [0, 0, 0], { sails: -t * .7 }); R3.planes(t, fog); R3.plane(0, [-20, -24, 20, 0], 0, { g: S.g }); R3.plane(5, [-60, -70, 60, -24], -.02, { col: [...R3.c01(B.g[1]), 1] });
+  if (spots) { R3.blend(true); spots.forEach(([X, z], i) => { const r = i ? 1.15 : 1.75, c = R3.c01(B.p[0]), e = R3.c01(B.p[1]); R3.disc(X, z + .06, r * 1.08, r * .62, .9, e, .01); R3.disc(X, z, r, r * .56, 1, c, .02); R3.disc(X, z, r * .72, r * .4, .5, e, .03); }); R3.blend(false); }
+  x.drawImage(R3.canvas, 0, 0, W, H); return spots && spots.map(([X, z]) => { const q = R3.project(X, 0, z); return [Math.round(q.x), Math.round(q.y)]; });
+}
+
+Bout.layout = (W, H) => { const ui = Math.min(H * .34, $('#dlg').offsetHeight / (Game.unit || 1) || 70), f = H - ui; return { foe: [Math.round(W * .74), Math.round(f * .66)], me: [Math.round(W * .25), Math.round(f + 8)], hz: Math.round(f * .36), f }; };
 Bout.draw = (x, W, H, t, dt) => {
   const L = Bout.layout(W, H), B = BIOMES[Bout.where], sx = Bout.shake ? Math.round(Math.sin(t * 70) * Bout.shake) : 0; x.save(); x.translate(sx, 0);
-  x.drawImage(backdrop(Bout.where, W, H, L.hz), 0, 0, Math.ceil(W / 2) * 2, Math.ceil(H / 2) * 2);
-  platform(x, B, ...L.foe, 66, 16); platform(x, B, L.me[0], L.me[1] - 4, 84, 18);
+  const at3 = drawArena(x, W, H, Bout.where, L.hz, t, [L.foe, [L.me[0], L.me[1] - 4]]); if (at3) { L.foe = at3[0]; L.me = [at3[1][0], at3[1][1] + 4]; } else { platform(x, B, ...L.foe, 66, 16); platform(x, B, L.me[0], L.me[1] - 4, 84, 18); }
   for (const k of ['foe', 'me']) {
     const s = Bout.side[k]; if (!s || !s.m || s.vis <= 0) continue; const D = DEX[s.m.sp], [cx, cy] = L[k], f = k === 'foe', X = cx + s.dx, bob = D.fly || D.swim ? -12 + Math.sin(t * 2.4 + (f ? 0 : 2)) * 4 : Math.sin(t * 2.6 + (f ? 1 : 0)) > .5 ? 2 : 0, Y = cy + s.dy + (D.fly || D.swim ? bob : 0) + 2;
     if (s.blink && (t * 20 | 0) % 2) continue;
     if (!D.bust && s.vis === 1) shadow(x, X, cy, SPR[s.m.sp].width * .7);
     x.save(); if (s.vis < 1) { x.translate(X, Y - 40); x.scale(s.vis, s.vis); x.translate(-X, -(Y - 40)); } if (s.sink) { x.beginPath(); x.rect(0, 0, W, cy + 4); x.clip(); }
     const squash = !(D.fly || D.swim) && bob ? 2 : 0, im = SPR[s.m.sp]; x.translate(Math.round(X), Math.round(Y + s.sink)); if (!f) x.scale(-1, 1); x.drawImage(im, -im.width, -im.height * 2 + squash, im.width * 2, im.height * 2 - squash); x.restore();
-    if (D.bust && s.vis === 1 && !s.sink) { const g = IMG['g_' + HOME[s.m.sp]], n = s.m.sp === 'verdrake' ? 5 : 4; for (let i = 0; i < n; i++) x.drawImage(g[i % 3], Math.round(X + (i - n / 2) * 38 - 4), cy - 34 + (i % 2) * 4, 48, 48); }
+    if (D.bust && s.vis === 1 && !s.sink) { const g = tuft(HOME[s.m.sp]), n = s.m.sp === 'verdrake' ? 4 : 3; for (let i = 0; i < n; i++) x.drawImage(g, Math.round(X + (i - n / 2) * 44), cy - 46 + (i % 2) * 5, 48, 64); }
   }
   for (const p of Bout.parts) { p.t += dt; if (p.t < 0) continue; const q = Math.min(1, p.t / p.d); mote(x, p.k, p.x + (p.X - p.x) * q, p.y + (p.Y - p.y) * q - Math.sin(q * Math.PI) * p.arc, t + p.x, 2); } Bout.parts = Bout.parts.filter(p => p.t < p.d);
   if (Bout.bell) { const b = Bout.bell, r = (c, a, d, w, h) => { x.fillStyle = c; x.fillRect(Math.round(b.x + Math.sin(b.a || 0) * 4) + a, Math.round(b.y) + d, w, h); }; r(INK, -9, -12, 18, 22); r('#e0b04e', -7, -8, 14, 14); r('#fbe8a0', -7, -8, 4, 12); r('#e0b04e', -9, 4, 18, 4); r(INK, -2, 8, 4, 4); r('#bd4453', -3, -14, 6, 4); }
