@@ -1,0 +1,223 @@
+'use strict';
+// Every tile, prop and person is drawn here in code, in the palette and plum outline of the creature sheet.
+const T = 24, INK = '#2a1a2e', CREAM = '#fbe8c4';
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/** A tiny indexed drawing surface: shapes have hard pixel edges, then outline() inks the silhouette. */
+class Pix {
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Array(w * h).fill(null); this.clip = false; }
+  set(x, y, c) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this; const i = y * this.w + x; if (!this.clip || (this.d[i] && this.d[i] !== INK)) this.d[i] = c; return this; }
+  get(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.d[y * this.w + x]; }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c); return this; }
+  ell(cx, cy, rx, ry, c) { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1) this.set(x, y, c); return this; }
+  poly(p, c) { // p: flat [x,y,...]
+    const ys = p.filter((_, i) => i % 2);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      const xs = [], yy = y + .5;
+      for (let i = 0; i < p.length; i += 2) { const x0 = p[i], y0 = p[i + 1], x1 = p[(i + 2) % p.length], y1 = p[(i + 3) % p.length]; if (y0 <= yy !== y1 <= yy) xs.push(x0 + (yy - y0) / (y1 - y0) * (x1 - x0)); }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.round(xs[i]); x < Math.round(xs[i + 1]); x++) this.set(x, y, c);
+    } return this;
+  }
+  line(x0, y0, x1, y1, c, t = 1) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) this.rect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), t, t, c); return this; }
+  in(fn) { this.clip = true; fn(this); this.clip = false; return this; }
+  outline(c = INK) {
+    const o = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (!this.get(x, y) && (this.get(x + 1, y) || this.get(x - 1, y) || this.get(x, y + 1) || this.get(x, y - 1))) o.push(y * this.w + x);
+    for (const i of o) this.d[i] = c; return this;
+  }
+  done() {
+    this.outline(); const c = canvas(this.w, this.h), x = c.getContext('2d'), im = x.createImageData(this.w, this.h);
+    this.d.forEach((v, i) => { if (v) { const [r, g, b] = hex(v); im.data.set([r, g, b, 255], i * 4); } });
+    x.putImageData(im, 0, 0); return c;
+  }
+}
+const art = (w, h, fn) => { const p = new Pix(w, h); fn(p); return p.done(); };
+
+// ---------- Reusable plants and objects ----------
+function speckle(p, seed, n, x, y, w, h, c, len = 2) { const r = mulberry(seed); p.in(() => { for (let i = 0; i < n; i++) { const a = x + r() * w, b = y + r() * h; p.rect(a, b, len, 1, c); p.set(a + len - 1, b + 1, c); } }); }
+const roundTree = (d, m, l, trunk, dots) => art(36, 46, p => {
+  p.rect(15, 32, 6, 12, trunk).rect(13, 42, 10, 2, trunk).rect(18, 32, 3, 12, '#7a4a3a');
+  p.ell(18, 20, 15, 13, d).ell(10, 23, 8, 8, d).ell(26, 23, 8, 8, d).ell(18, 11, 10, 9, d);
+  p.in(() => { p.ell(16, 17, 13, 11, m); p.ell(16, 9, 8, 6, m); p.ell(13, 12, 7, 6, l); });
+  speckle(p, 7, 16, 4, 6, 28, 26, d, 3); speckle(p, 3, 8, 7, 6, 14, 12, l, 3);
+  if (dots) { const r = mulberry(5); p.in(() => { for (let i = 0; i < 11; i++) { const x = 4 + r() * 27, y = 5 + r() * 24; p.rect(x, y, 2, 2, dots[i % dots.length]); } }); }
+});
+const pineTree = (d, m, l, trunk, tip) => art(34, 52, p => {
+  p.rect(14, 42, 6, 8, trunk);
+  for (const [y, w, h] of [[28, 15, 17], [16, 12, 16], [4, 9, 15]]) {
+    p.poly([17, y, 17 + w, y + h, 17 - w, y + h], d);
+    for (let i = -w; i < w; i += 5) p.poly([17 + i, y + h - 1, 17 + i + 5, y + h - 1, 17 + i + 2, y + h + 3], d);
+    p.in(() => { p.poly([15, y + 1, 17 + w * .35, y + h - 2, 17 - w + 1, y + h - 2], m); p.poly([14, y + 4, 15, y + h - 5, 17 - w + 4, y + h - 5], l); });
+  }
+  if (tip) p.rect(15, 2, 4, 4, tip).rect(13, 3, 8, 2, tip).rect(16, 0, 2, 8, tip);
+});
+const boulder = (d, m, l, k) => art(30, 28, p => {
+  p.poly([3, 26, 2, 16, 8, 7, 17, 4, 25, 10, 28, 20, 26, 26], d); p.in(() => { p.poly([3, 24, 3, 16, 9, 8, 17, 5, 20, 12, 15, 23], m); p.poly([6, 16, 10, 9, 16, 6, 14, 12, 9, 17], l); });
+  if (k) k(p);
+});
+const spireArt = (w, h, d, m, l, glow) => art(w, h, p => {
+  const c = w / 2; p.poly([2, h - 2, c - 4, 6, c, 1, c + 4, 9, w - 2, h - 2], d); p.in(() => { p.poly([3, h - 2, c - 4, 6, c, 1, c + 1, h * .5, c - 2, h - 2], m); p.poly([7, h - 8, c - 3, 9, c - 1, 7, c - 3, h * .6], l); });
+  if (glow) p.in(() => { p.line(c, h * .4, c + 3, h * .6, glow, 2); p.line(c + 3, h * .6, c, h - 3, glow, 2); });
+});
+const coralArt = (d, m, l) => art(34, 38, p => {
+  const b = (x, y, a, len, t) => { const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len; p.line(x, y, x1, y1, d, t); if (t > 2) { b(x1, y1, a - .55, len * .72, t - 1); b(x1, y1, a + .5, len * .7, t - 1); } else p.rect(x1 - 1, y1 - 1, 4, 4, m); };
+  b(15, 34, -1.57, 11, 5); p.in(() => { for (let y = 0; y < 38; y++) for (let x = 1; x < 34; x++) if (p.get(x, y) === d && !p.get(x - 1, y)) p.set(x, y, l); }); p.ell(17, 35, 9, 3, d);
+});
+const shrub = (d, m, l, dots) => art(30, 26, p => {
+  p.ell(15, 16, 13, 9, d).ell(9, 13, 7, 7, d).ell(20, 12, 8, 8, d); p.in(() => { p.ell(13, 13, 10, 6, m); p.ell(10, 10, 5, 3, l); }); speckle(p, 9, 9, 3, 6, 24, 16, d, 3);
+  if (dots) { const r = mulberry(2); p.in(() => { for (let i = 0; i < 8; i++) p.rect(4 + r() * 21, 6 + r() * 14, 2, 2, dots[i % dots.length]); }); }
+});
+const bloom = (p, x, y, r, c, mid) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.ell(x + Math.cos(a) * r * .62, y + Math.sin(a) * r * .62, r * .36, r * .36, c); } p.ell(x, y, r * .34, r * .34, mid); };
+const clusterOf = cols => art(26, 20, p => { const r = mulberry(11); for (let i = 0; i < 9; i++) { const x = 4 + r() * 17, y = 4 + r() * 8; p.line(x, y, x, 18, '#668a4a'); } const q = mulberry(11); for (let i = 0; i < 9; i++) { const x = 4 + q() * 17, y = 4 + q() * 8, c = cols[i % cols.length]; p.rect(x - 1, y, 3, 1, c).rect(x, y - 1, 1, 3, c); p.set(x, y, '#f6cf5b'); } });
+const barrelArt = (a, b, hoop) => art(22, 28, p => { p.ell(11, 15, 9, 11, a).rect(3, 7, 16, 17, a); p.in(() => { p.rect(13, 4, 7, 23, b); p.rect(2, 9, 18, 2, hoop); p.rect(2, 20, 18, 2, hoop); }); p.ell(11, 5, 7, 2.6, b); });
+const wall = (p, x, y, w, h, c, d) => { p.rect(x, y, w, h, c); p.in(() => { for (let j = 0; j < h; j += 6) for (let i = (j / 6 % 2) * 5; i < w; i += 11) p.rect(x + i, y + j, 5, 1, d); }); };
+const win = (p, x, y, w, h, c = '#ffd978') => { p.rect(x - 1, y - 1, w + 2, h + 2, INK).rect(x, y, w, h, c).rect(x, y, w, 1, '#fff6df'); p.rect(x + (w >> 1), y, 1, h, INK); };
+const door = (p, x, y, w, h, c) => { p.rect(x - 1, y - 1, w + 2, h + 1, INK).rect(x, y, w, h, c).set(x + w - 3, y + (h >> 1), '#f6cf5b'); };
+const roof = (p, pts, c, d, l) => { p.poly(pts, INK); const cx = pts.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (pts.length / 2); p.poly(pts.map((v, i) => i % 2 ? v : v + Math.sign(cx - v)), c); for (let y = 0; y < p.h; y += 5) for (let x = (y % 2) * 4; x < p.w; x += 8) if (p.get(x, y) === c && p.get(x + 4, y) === c) { p.rect(x, y, 4, 1, d); p.set(x + 4, y + 1, d); if (l) p.rect(x, y + 1, 3, 1, l); } };
+const houseArt = (c, d, wallc, sign) => art(96, 84, p => {
+  wall(p, 10, 42, 76, 40, wallc, '#d9bd90'); p.rect(68, 8, 9, 20, '#a8817a');
+  roof(p, [18, 10, 78, 10, 93, 46, 3, 46], c, d); win(p, 19, 54, 14, 12); win(p, 63, 54, 14, 12); door(p, 41, 55, 14, 27, '#8f6240');
+  p.rect(36, 44, 24, 9, INK).rect(37, 45, 22, 7, CREAM); sign(p);
+});
+
+const PROPS = {
+  tree: () => roundTree('#5f7a3c', '#7f9a4a', '#a9b964', '#9a6a4a'),
+  bushy: () => shrub('#5f7a3c', '#7f9a4a', '#a9b964'),
+  daisies: () => clusterOf(['#fff6df', '#fff6df', '#f6cf5b']), tulips: () => clusterOf(['#dc6a62', '#e98a8f', '#f0a858']),
+  blossom: () => roundTree('#c27480', '#dd9aa0', '#f3c6c0', '#8a5a4a', ['#fff6df', '#f6dcd6']),
+  nightpine: () => pineTree('#2b3a5e', '#3d5580', '#5f80a8', '#5a4a5e', '#f6cf5b'),
+  moonrock: () => boulder('#5d6284', '#8a8fb0', '#b9bdd4', p => p.in(() => { p.ell(20, 18, 3, 2, '#5d6284'); p.ell(12, 14, 2, 1.6, '#6f7498'); })),
+  crystal: () => art(28, 36, p => { for (const [x, y, w, h, c, l] of [[3, 16, 8, 18, '#6c7fc0', '#a9c7e8'], [17, 12, 8, 22, '#7a6cb4', '#bfb0e4'], [9, 3, 10, 31, '#5f93c4', '#cfe8f4']]) { p.poly([x, y + 6, x + w / 2, y, x + w, y + 6, x + w - 1, y + h, x + 1, y + h], INK); p.poly([x + 1, y + 6, x + w / 2, y + 1, x + w - 1, y + 6, x + w - 2, y + h, x + 2, y + h], c); p.rect(x + 2, y + 6, 2, h - 9, l); } }),
+  peak: () => art(36, 48, p => { p.poly([1, 46, 12, 14, 18, 2, 25, 16, 35, 46], '#7f8494'); p.in(() => { p.poly([1, 46, 12, 14, 18, 2, 19, 24, 14, 46], '#a3a8b2'); p.poly([9, 22, 18, 1, 28, 24, 23, 19, 20, 26, 16, 19, 12, 26], '#f6faf6'); }); }),
+  snowpine: () => pineTree('#54787c', '#8fb0b0', '#f4fcfa', '#7a5a4e'),
+  bones: () => art(30, 24, p => { p.rect(3, 19, 24, 3, CREAM); for (let i = 0; i < 4; i++) p.line(5 + i * 6, 19, 3 + i * 6, 6 + i, CREAM, 2).line(3 + i * 6, 6 + i, 7 + i * 6, 3 + i, CREAM, 2); }),
+  shelf: () => art(28, 44, p => { p.rect(2, 2, 24, 40, '#7d4a38').rect(2, 2, 24, 2, '#a8694a'); const r = mulberry(4), c = ['#a8494a', '#4d6a8f', '#8d9a3c', '#e0b04e', '#73599b', '#e9dcc0']; for (let s = 0; s < 3; s++) { p.rect(4, 6 + s * 12, 20, 9, INK); for (let x = 4; x < 23;) { const w = 2 + (r() * 2 | 0), h = 6 + (r() * 3 | 0); p.rect(x, 15 + s * 12 - h, w, h, c[r() * 6 | 0]); x += w + (r() < .2 ? 1 : 0); } } }),
+  column: () => art(24, 44, p => { p.rect(3, 38, 18, 5, '#d6c3a0').rect(5, 8, 14, 30, '#efe3c8').rect(2, 2, 20, 6, '#f7eed8'); p.in(() => { for (const x of [8, 12, 16]) p.rect(x, 9, 1, 28, '#bfa982'); p.rect(17, 8, 2, 30, '#cfbb96'); p.rect(2, 6, 20, 2, '#cfbb96'); }); }),
+  books: () => art(26, 24, p => { [['#a8494a', 3, 17, 20], ['#4d6a8f', 5, 12, 17], ['#e0b04e', 3, 7, 18], ['#73599b', 7, 2, 13]].forEach(([c, x, y, w]) => { p.rect(x, y, w, 5, c).rect(x + w - 3, y + 1, 3, 3, '#fff6df').rect(x, y + 4, w, 1, INK); }); }),
+  hedge: () => art(28, 34, p => { p.rect(2, 4, 24, 28, '#5a7a42'); p.in(() => { p.rect(2, 4, 24, 7, '#8cab58'); p.rect(2, 4, 24, 2, '#aebf6c'); }); speckle(p, 8, 20, 2, 11, 24, 20, '#47633a', 3); speckle(p, 3, 8, 2, 11, 24, 20, '#7c9a50', 2); }),
+  rampart: () => art(28, 44, p => { wall(p, 2, 10, 24, 32, '#b8b0ac', '#8f8790'); for (const x of [2, 11, 20]) p.rect(x, 4, 6, 7, '#cfc8c0'); p.rect(12, 20, 4, 10, INK); }),
+  banner: () => art(22, 46, p => { p.rect(10, 2, 2, 42, '#c9a04e').rect(3, 5, 16, 2, '#c9a04e'); p.poly([4, 7, 18, 7, 18, 30, 11, 25, 4, 30], '#a8494a'); p.in(() => { p.rect(4, 7, 3, 24, '#8f3b41'); p.rect(8, 12, 7, 5, '#f6cf5b'); p.rect(8, 10, 1, 3, '#f6cf5b').rect(11, 10, 1, 3, '#f6cf5b').rect(14, 10, 1, 3, '#f6cf5b'); }); p.rect(7, 42, 8, 2, '#8f8790'); }),
+  topiary: () => art(26, 42, p => { p.rect(12, 26, 3, 9, '#8f6240'); p.ell(13, 20, 10, 9, '#5a7a42').ell(13, 8, 6, 6, '#5a7a42'); p.in(() => { p.ell(11, 18, 7, 6, '#7c9a50'); p.ell(11, 7, 4, 4, '#8cab58'); }); p.poly([5, 33, 21, 33, 19, 41, 7, 41], '#bd6a50'); }),
+  spire: () => spireArt(30, 46, '#3a2638', '#54394a', '#7a5660', '#ee8a3a'), spire2: () => spireArt(34, 36, '#3a2638', '#5e414c', '#86616a'),
+  emberbush: () => shrub('#7c2f30', '#c2523a', '#f3b04e', ['#ffe08a', '#ee8a3a']),
+  oldtree: () => art(40, 54, p => { p.poly([14, 52, 16, 28, 24, 28, 27, 52], '#7a5a45').line(17, 34, 8, 20, '#7a5a45', 3).line(23, 32, 33, 18, '#7a5a45', 3); p.ell(20, 16, 17, 13, '#4c6236').ell(9, 21, 8, 7, '#4c6236').ell(32, 21, 7, 7, '#4c6236'); p.in(() => { p.ell(18, 13, 14, 9, '#6f8440'); p.ell(14, 9, 7, 4, '#9dae5a'); }); for (let x = 3; x < 38; x += 4) p.line(x, 24, x, 28 + (x * 7 % 5), '#4c6236', 2); speckle(p, 12, 18, 4, 5, 32, 22, '#4c6236', 3); p.in(() => p.ell(20, 41, 2.5, 4, INK)); }),
+  mosspine: () => pineTree('#425a38', '#627c40', '#93a654', '#7a5a45'),
+  mushroom: () => art(26, 26, p => { p.rect(10, 13, 6, 11, '#f0dfc0').rect(13, 13, 3, 11, '#d3ba98'); p.ell(13, 10, 11, 8, '#bd5a4a'); p.rect(0, 14, 26, 5, null); p.rect(10, 14, 6, 10, '#f0dfc0').rect(14, 14, 2, 10, '#d3ba98').rect(3, 13, 20, 1, '#8f3b41'); p.in(() => { p.rect(7, 6, 3, 3, CREAM); p.rect(14, 4, 3, 2, CREAM); p.rect(17, 9, 3, 2, CREAM); }); }),
+  stump: () => art(28, 22, p => { p.poly([4, 7, 24, 7, 26, 20, 2, 20], '#8a6248'); p.ell(14, 7, 10, 4.5, '#d9b384'); p.in(() => { p.ell(14, 7, 6, 2.5, '#bb9060'); p.ell(14, 7, 3, 1.3, '#d9b384'); p.rect(8, 13, 1, 6, '#6b4836').rect(17, 12, 1, 7, '#6b4836'); }); }),
+  stall: () => art(38, 44, p => { p.rect(5, 18, 3, 24, '#8f6240').rect(30, 18, 3, 24, '#8f6240').rect(4, 28, 30, 12, '#b5794f').rect(4, 28, 30, 2, '#dca870'); for (let i = 0; i < 6; i++) { const c = i % 2 ? CREAM : '#bd4453'; p.poly([6 + i * 4.4, 4, 10.4 + i * 4.4, 4, 7 + i * 6, 17, 1 + i * 6, 17], c); p.ell(4 + i * 6, 18, 3, 3, c); } p.rect(8, 24, 5, 4, '#f0a858').rect(15, 23, 5, 5, '#3f8aa3').rect(23, 24, 6, 4, '#8d9a3c'); }),
+  lantern: () => art(24, 46, p => { p.rect(11, 2, 2, 42, '#7d4a38').rect(3, 4, 18, 2, '#7d4a38').rect(8, 42, 8, 2, '#7d4a38'); for (const [x, c] of [[5, '#d9503e'], [19, '#f0a03e']]) { p.ell(x, 15, 4.5, 6, c); p.in(() => { p.ell(x - 1, 14, 2, 4, '#ffe6a0'); }); p.rect(x - 2, 8, 4, 1, '#f6cf5b').rect(x - 2, 21, 4, 1, '#f6cf5b').rect(x, 22, 1, 3, '#f6cf5b'); } }),
+  pots: () => art(30, 24, p => { p.ell(9, 15, 7, 7, '#bd6a50').rect(6, 5, 6, 5, '#bd6a50').rect(5, 4, 8, 2, '#dc8a68'); p.ell(21, 17, 6, 5, '#3f8aa3').rect(18, 9, 6, 5, '#3f8aa3').rect(17, 8, 8, 2, '#6cb0bd'); p.in(() => { p.rect(2, 14, 14, 2, CREAM); p.rect(15, 16, 13, 1, CREAM); }); }),
+  drum: () => art(26, 26, p => { p.rect(3, 8, 20, 14, '#bd4453').ell(13, 22, 10, 3, '#bd4453'); p.in(() => { for (let x = 3; x < 23; x += 5) p.line(x, 9, x + 3, 22, '#f6cf5b'); }); p.ell(13, 8, 10, 4, '#fff0d0').rect(20, 2, 2, 7, '#8f6240'); }),
+  scrap: () => art(34, 32, p => { p.poly([1, 30, 6, 16, 14, 10, 22, 6, 30, 15, 33, 30], '#7c6a68'); p.in(() => { p.rect(5, 17, 9, 7, '#b56f48'); p.ell(22, 14, 6, 6, '#9aa2ac'); p.ell(22, 14, 2, 2, INK); p.rect(14, 22, 13, 5, '#8b93a0'); p.rect(3, 26, 8, 4, '#d99a62'); p.line(10, 12, 20, 24, '#4f4650', 2); p.rect(25, 22, 7, 7, '#b56f48'); }); }),
+  pipes: () => art(28, 44, p => { p.rect(4, 8, 8, 34, '#b56f48').rect(16, 2, 8, 40, '#8b93a0').rect(4, 8, 14, 7, '#b56f48'); p.in(() => { p.rect(5, 10, 2, 32, '#e0a070'); p.rect(18, 2, 2, 40, '#c3c9d0'); }); for (const [x, y] of [[3, 22], [15, 12], [15, 30], [3, 38]]) p.rect(x, y, 10, 3, '#6b5a5e'); p.ell(20, 23, 3, 3, '#bd4453'); }),
+  barrel: () => barrelArt('#b07a50', '#8f5f40', '#6f7886'),
+  gear: () => art(28, 28, p => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.ell(14 + Math.cos(a) * 10.5, 14 + Math.sin(a) * 10.5, 3, 3, '#a98a5c'); } p.ell(14, 14, 10, 10, '#c9a86a'); p.in(() => { p.ell(12, 12, 7, 7, '#dfc488'); }); p.ell(14, 14, 3.5, 3.5, INK); }),
+  palm: () => art(42, 52, p => { p.line(20, 22, 18, 36, '#a07850', 4).line(18, 36, 20, 48, '#a07850', 4); p.in(() => { for (let y = 24; y < 52; y += 4) p.rect(16, y, 9, 1, '#7a5a45'); }); for (const [x, y, c] of [[3, 24, '#2f6a50'], [39, 24, '#2f6a50'], [1, 12, '#3f8560'], [41, 12, '#3f8560'], [11, 3, '#5aa070'], [31, 3, '#5aa070']]) { p.poly([20, 15, 23, 18, x, y + 3, (x + 21) / 2, (y + 16) / 2 - 7], c); p.line(21, 16, x, y + 2, '#8fc88c'); } p.ell(18, 21, 2.5, 2.5, '#7a4a3a').ell(24, 21, 2.5, 2.5, '#7a4a3a'); }),
+  giantflower: () => art(36, 50, p => { p.rect(17, 20, 3, 28, '#3f8560'); p.poly([18, 40, 4, 30, 7, 42], '#4a9370').poly([19, 44, 33, 33, 30, 46], '#4a9370'); bloom(p, 18, 15, 15, '#dc6a62', INK); p.in(() => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.line(18 + Math.cos(a) * 6, 15 + Math.sin(a) * 6, 18 + Math.cos(a) * 11, 15 + Math.sin(a) * 11, '#a8494a'); } }); p.ell(18, 15, 5.5, 5.5, INK).ell(18, 15, 4.5, 4.5, CREAM).ell(18, 15, 2, 2, INK); }),
+  fern: () => art(32, 26, p => { for (const [x, y, c] of [[2, 14, '#2f6a56'], [30, 14, '#2f6a56'], [6, 5, '#4a9370'], [26, 5, '#4a9370'], [16, 1, '#6fb580']]) p.poly([14, 24, 18, 24, (x + 18) / 2 + 3, (y + 14) / 2 - 2, x, y, (x + 14) / 2 - 2, (y + 20) / 2], c); }),
+  puff: () => art(38, 48, p => { p.rect(16, 28, 6, 18, '#c99a8c').rect(20, 28, 2, 18, '#a87c78'); for (const [x, y, r] of [[19, 13, 11], [9, 19, 8], [29, 19, 8], [19, 23, 9]]) p.ell(x, y, r, r, '#dd9aa8'); p.in(() => { for (const [x, y, r] of [[16, 9, 6], [7, 16, 4], [27, 15, 4], [17, 21, 4]]) { p.ell(x, y, r, r, '#f3c6c8'); p.rect(x - 2, y - 3, 3, 2, '#ffffff'); } }); }),
+  geyser: () => art(32, 42, p => { p.ell(16, 11, 7, 7, '#a5dbe0').ell(9, 15, 5, 5, '#a5dbe0').ell(23, 15, 5, 5, '#a5dbe0').rect(13, 14, 7, 16, '#a5dbe0'); p.in(() => { p.ell(14, 9, 4, 4, '#ffffff'); p.rect(14, 16, 2, 14, '#ffffff'); p.ell(8, 14, 2, 2, '#ffffff'); }); p.poly([3, 40, 11, 27, 21, 27, 29, 40], '#b98a88'); p.in(() => p.poly([5, 40, 12, 28, 15, 28, 11, 40], '#d6aca6')); }),
+  towels: () => art(28, 24, p => { p.rect(3, 16, 22, 6, '#b07d52'); [['#fff6df', 11], ['#dd9aa8', 7], ['#a5dbe0', 3]].forEach(([c, y]) => p.rect(5, y, 18, 5, c).rect(5, y + 4, 18, 1, INK)); }),
+  crates: () => art(30, 38, p => { for (const [x, y] of [[2, 18], [6, 2]]) { p.rect(x, y, 19, 18, INK).rect(x + 1, y + 1, 17, 16, '#c8965e').rect(x + 3, y + 3, 13, 12, '#a87648').line(x + 3, y + 3, x + 14, y + 13, '#dcb078', 2); } p.rect(21, 25, 7, 11, '#8f6240').rect(21, 25, 7, 2, '#dcb078'); }),
+  streetlamp: () => art(20, 50, p => { p.rect(9, 14, 2, 32, '#4a4458').rect(6, 44, 8, 4, '#4a4458').rect(7, 30, 6, 2, '#4a4458'); p.poly([5, 4, 15, 4, 13, 14, 7, 14], '#ffe08a').rect(4, 2, 12, 2, '#4a4458').rect(8, 0, 4, 2, '#4a4458'); p.rect(8, 6, 2, 6, '#ffffff'); }),
+  coral: () => coralArt('#c9606a', '#f3a8a0', '#f0958f'), coral2: () => coralArt('#c98a4a', '#f9dc98', '#e9b868'),
+  shell: () => art(28, 24, p => { p.ell(14, 15, 11, 11, '#f3d3c0').rect(0, 20, 28, 4, null).rect(10, 19, 8, 3, '#d9a698'); p.in(() => { for (const x of [5, 10, 14, 18, 23]) p.line(14, 20, x, 5, '#d08a88'); }); }),
+  coffeetree: () => roundTree('#3f5a38', '#5f7f48', '#8fa95c', '#7a4a34', ['#b5443f', '#d9683a', '#b5443f']),
+  sacks: () => art(32, 32, p => { for (const [x, y] of [[9, 20], [23, 21], [16, 10]]) { p.ell(x, y + 1, 9, 9.5, INK).ell(x, y + 1, 8, 8.5, '#d3b184'); p.in(() => { p.ell(x - 2, y - 1, 4, 5, '#e9cfa4'); }); p.ell(x, y + 2, 2.5, 3, '#6b4030').rect(x - 3, y - 9, 6, 3, '#b58d60'); } }),
+  cafetable: () => art(32, 36, p => { p.poly([16, 1, 31, 12, 1, 12], '#bd4453'); p.in(() => { p.poly([16, 1, 21, 12, 11, 12], CREAM); }); p.rect(15, 12, 2, 20, '#7a4a34').rect(5, 21, 22, 3, '#a87648').rect(10, 32, 12, 2, '#7a4a34').rect(8, 17, 5, 4, '#fff6df').rect(20, 17, 5, 4, '#fff6df'); }),
+  sign: () => art(24, 28, p => { p.rect(10, 12, 4, 14, '#8f6240').rect(2, 3, 20, 12, '#d3a06c').rect(2, 3, 20, 2, '#ecc592'); p.rect(5, 7, 14, 1, INK).rect(5, 10, 10, 1, INK); }),
+  camp: () => art(30, 40, p => { p.ell(15, 35, 12, 4, '#9a948f').ell(15, 34, 8, 2.5, '#5a4a50'); p.rect(13, 16, 4, 18, '#7a5a45'); p.rect(7, 4, 16, 15, '#f6cf5b').rect(5, 2, 20, 3, '#bd4453').rect(6, 18, 18, 3, '#bd4453').rect(12, 0, 6, 2, '#bd4453'); p.rect(10, 7, 10, 9, '#fff6df').rect(13, 9, 4, 6, '#ee8a3a').rect(10, 5, 1, 13, '#bd4453').rect(19, 5, 1, 13, '#bd4453'); }),
+  parcel: () => art(18, 18, p => { p.rect(2, 5, 14, 11, '#dca870').rect(2, 5, 14, 2, '#f3cf9a').rect(8, 5, 2, 11, '#bd4453').rect(5, 2, 3, 3, '#bd4453').rect(10, 2, 3, 3, '#bd4453'); }),
+  stone0: () => art(16, 28, p => { p.poly([2, 26, 3, 6, 8, 2, 13, 7, 14, 26], '#9a948f'); p.in(() => { p.rect(2, 2, 4, 26, '#bab4aa'); p.rect(6, 11, 4, 5, '#6b6468'); }); }),
+  stone1: () => art(16, 28, p => { p.poly([2, 26, 3, 6, 8, 2, 13, 7, 14, 26], '#b8ad9e'); p.in(() => { p.rect(2, 2, 4, 26, '#dccfb6'); }); p.rect(5, 10, 6, 7, '#f6cf5b').rect(6, 9, 4, 9, '#f6cf5b').rect(7, 11, 2, 5, '#ffffff'); }),
+  fountain: () => art(76, 64, p => { p.ell(38, 47, 36, 15, '#a8a098'); p.in(() => p.rect(0, 50, 76, 14, '#8a8288')); p.ell(38, 43, 33, 12, '#c9c0b0').ell(38, 43, 29, 9.5, INK).ell(38, 43, 28, 9, '#5aa3b8'); p.in(() => { p.ell(32, 41, 14, 4, '#8fcbd4'); p.rect(14, 44, 7, 1, '#ffffff').rect(50, 46, 8, 1, '#ffffff').rect(44, 38, 6, 1, '#ffffff'); }); p.rect(34, 20, 8, 24, '#b8ad9e').rect(38, 20, 4, 24, '#948a86').ell(38, 21, 15, 4.5, INK).ell(38, 20, 15, 4.5, '#c9c0b0').ell(38, 19, 12, 3, '#8fcbd4').rect(37, 6, 3, 12, '#cfeef0').ell(38, 7, 5, 4, '#cfeef0').rect(25, 22, 2, 16, '#cfeef0').rect(50, 22, 2, 16, '#cfeef0'); }),
+  lab: () => houseArt('#4d6a8f', '#3c5578', '#f3e3c2', p => { p.rect(43, 46, 10, 5, '#a8494a').rect(44, 46, 8, 4, '#ffffff').rect(48, 46, 1, 5, INK); }),
+  shop: () => houseArt('#bd5a4a', '#98423f', '#f3e3c2', p => { p.ell(48, 48, 3, 3, '#f6cf5b').rect(46, 50, 5, 1, INK); }),
+  lodge: () => houseArt('#74853a', '#5c6c30', '#f3e3c2', p => { p.rect(41, 48, 14, 3, '#3f8aa3').rect(42, 46, 4, 2, '#ffffff'); }),
+};
+
+// ---------- One landmark per biome (104 x 104, footprint 4 x 3 tiles) ----------
+const MARKS = {
+  observatory: p => { wall(p, 20, 58, 64, 44, '#8a8fb0', '#6b7094'); p.ell(52, 56, 34, 34, '#4d6a8f').rect(0, 58, 104, 46, null); wall(p, 20, 58, 64, 44, '#a4a8c4', '#7c81a4'); p.in(() => { p.ell(42, 44, 20, 20, '#6788ac'); p.ell(36, 38, 8, 8, '#a9c7e8'); }); p.poly([46, 24, 60, 24, 64, 58, 44, 58], INK); p.poly([50, 34, 84, 4, 92, 12, 58, 44], INK).poly([52, 35, 84, 6, 90, 12, 58, 42], '#e0b04e').poly([52, 35, 84, 6, 86, 8, 54, 38], '#fbe8a0'); p.rect(18, 56, 68, 5, '#e0b04e'); door(p, 44, 76, 16, 26, '#4d5a7c'); win(p, 26, 72, 9, 12); win(p, 69, 72, 9, 12); },
+  nest: p => { p.poly([2, 102, 10, 52, 30, 18, 44, 30, 56, 6, 74, 34, 86, 26, 102, 102], '#7f8494'); p.in(() => { p.poly([2, 102, 10, 52, 30, 18, 34, 60, 24, 102], '#a3a8b2'); p.poly([44, 30, 56, 6, 58, 50, 46, 66], '#a3a8b2'); for (const q of [[20, 38, 30, 16, 40, 30, 34, 44, 28, 36], [46, 26, 56, 4, 68, 26, 60, 38, 54, 28], [78, 38, 86, 24, 94, 50, 86, 46]]) p.poly(q, '#f6faf6'); }); p.ell(52, 88, 25, 24, INK); for (let i = 0; i < 6; i++) p.poly([30 + i * 8, 64 + Math.abs(i - 2.5) * 3, 35 + i * 8, 64 + Math.abs(i - 2.5) * 3, 32 + i * 8, 76 + Math.abs(i - 2.5) * 2], CREAM); p.ell(44, 88, 3, 3, '#f6cf5b').ell(60, 88, 3, 3, '#f6cf5b').rect(44, 86, 1, 5, INK).rect(60, 86, 1, 5, INK); for (let x = 20; x < 84; x += 5) p.line(x, 100, x + 9, 95 + x % 4, '#a07850', 2); },
+  library: p => { p.rect(10, 90, 84, 12, '#c6b18d').rect(14, 84, 76, 8, '#e9dcc0'); p.rect(16, 46, 72, 40, '#b89f78'); for (const x of [18, 34, 62, 78]) { p.rect(x, 46, 9, 40, INK).rect(x + 1, 46, 7, 40, '#f7eed8').rect(x + 6, 46, 2, 40, '#cfbb96'); } p.rect(46, 56, 13, 32, INK).rect(47, 57, 11, 31, '#a8494a').rect(52, 57, 1, 31, INK); p.poly([4, 40, 8, 14, 50, 22, 52, 46, 48, 44], INK).poly([100, 40, 96, 14, 54, 22, 52, 46, 56, 44], INK); p.poly([6, 38, 9, 16, 51, 24, 51, 43], '#fff6df').poly([98, 38, 95, 16, 53, 24, 53, 43], '#f3e3c2'); for (let i = 0; i < 4; i++) { p.line(14, 20 + i * 5, 46, 27 + i * 4.5, '#b89f78'); p.line(90, 20 + i * 5, 58, 27 + i * 4.5, '#a89070'); } p.rect(4, 41, 96, 6, '#a8494a'); },
+  castle: p => { for (const x of [4, 76]) { wall(p, x, 34, 24, 68, '#b8b0ac', '#8f8790'); roof(p, [x - 4, 36, x + 12, 4, x + 28, 36], '#a8494a', '#8f3b41'); win(p, x + 9, 48, 6, 11); } wall(p, 28, 50, 48, 52, '#cfc8c0', '#a39b9c'); for (let x = 28; x < 76; x += 10) p.rect(x, 43, 7, 8, '#cfc8c0'); p.rect(38, 74, 28, 28, INK).ell(52, 75, 14, 11, INK).rect(40, 75, 24, 27, '#8f6240').ell(52, 76, 12, 10, '#8f6240'); for (const x of [45, 52, 59]) p.rect(x, 67, 1, 35, INK); p.rect(40, 84, 24, 2, '#e0b04e'); p.rect(44, 52, 16, 8, '#e0b04e').poly([44, 52, 44, 46, 48, 51, 52, 44, 56, 51, 60, 46, 60, 52], '#e0b04e'); },
+  eclipse: p => { p.rect(14, 92, 76, 10, '#54394a').rect(20, 86, 64, 7, '#7a5660'); for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7, r = i % 2 ? 46 : 40; p.poly([52 + Math.cos(a - .17) * 28, 46 + Math.sin(a - .17) * 28, 52 + Math.cos(a + .08) * r, 46 + Math.sin(a + .08) * r, 52 + Math.cos(a + .2) * 28, 46 + Math.sin(a + .2) * 28], i % 2 ? '#e0733f' : '#ee8a3a'); } p.ell(52, 46, 31, 31, '#ee8a3a').ell(52, 46, 27, 27, '#f6cf5b').ell(52, 46, 22, 22, INK).ell(52, 46, 21, 21, '#3a1428'); p.in(() => p.ell(45, 38, 5, 4, '#5a2a40')); },
+  hollow: p => { p.poly([22, 102, 32, 70, 30, 46, 74, 46, 72, 70, 84, 102], '#7a5a45'); p.in(() => { p.poly([66, 46, 74, 46, 84, 102, 70, 102], '#5f4438'); for (const x of [36, 44, 64]) p.line(x, 50, x - 3, 100, '#5f4438', 2); }); for (const s of [-1, 1]) { const b = (x0, y0, x1, y1, t) => p.line(52 + s * x0, y0, 52 + s * x1, y1, '#b56f48', t); b(14, 40, 30, 18, 4); b(30, 18, 30, 4, 3); b(30, 18, 44, 10, 3); b(22, 30, 42, 28, 3); b(38, 14, 38, 3, 3); } p.ell(52, 42, 34, 18, '#4c6236').ell(30, 50, 15, 12, '#4c6236').ell(76, 50, 14, 12, '#4c6236'); p.in(() => { p.ell(46, 36, 26, 11, '#6f8440'); p.ell(38, 31, 12, 5, '#9dae5a'); }); for (let x = 17; x < 90; x += 5) p.line(x, 54, x, 62 + x * 7 % 9, '#4c6236', 3); speckle(p, 21, 36, 18, 26, 68, 34, '#425a38', 4); p.ell(52, 86, 11, 15, INK).ell(47, 82, 3, 3, CREAM).ell(58, 82, 3, 3, CREAM).rect(47, 81, 2, 2, INK).rect(58, 81, 2, 2, INK); },
+  windmill: p => { p.poly([30, 102, 38, 44, 66, 44, 74, 102], '#fff0d0'); p.in(() => { p.poly([58, 44, 66, 44, 74, 102, 62, 102], '#dcc8a0'); }); roof(p, [32, 46, 52, 22, 72, 46], '#dc6a62', '#a8494a'); door(p, 45, 78, 14, 24, '#8f6240'); win(p, 48, 58, 8, 9); for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = 52, y = 40, X = x + a * 36, Y = y + b * 32, px = b * 7, py = -a * 7; p.poly([x + a * 9, y + b * 8, X, Y, X + px, Y + py, x + a * 9 + px, y + b * 8 + py], INK); p.poly([x + a * 11, y + b * 9.5, X - a * 2, Y - b * 2, X - a * 2 + px * .7, Y - b * 2 + py * .7, x + a * 11 + px * .7, y + b * 9.5 + py * .7], '#fbe8c4'); p.line(x, y, X, Y, '#8f6240', 2); } p.ell(53, 41, 4, 4, '#e0b04e'); p.in(() => { const r = mulberry(5); for (let i = 0; i < 14; i++) p.rect(30 + r() * 44, 94 + r() * 7, 2, 2, pickOf(['#e98a8f', '#f6cf5b'])); }); },
+  stage: p => { p.rect(6, 84, 92, 18, '#98343f').rect(6, 84, 92, 4, '#e07a5f'); for (let x = 10; x < 96; x += 9) p.rect(x, 91, 5, 7, '#f6cf5b'); p.rect(16, 46, 72, 38, '#5a2a40'); for (const x of [14, 84]) p.rect(x, 44, 6, 42, '#e0b04e'); for (let i = 0; i < 4; i++) { p.poly([20, 46, 34 - i * 3, 46, 20, 82 - i * 9], i % 2 ? '#98343f' : '#bd4453'); p.poly([84, 46, 70 + i * 3, 46, 84, 82 - i * 9], i % 2 ? '#98343f' : '#bd4453'); } roof(p, [2, 48, 18, 30, 86, 30, 102, 48], '#bd4453', '#98343f'); roof(p, [22, 31, 34, 16, 70, 16, 82, 31], '#e0b04e', '#b88838'); p.ell(52, 62, 10, 10, '#f6cf5b').ell(52, 62, 6, 6, '#bd4453'); for (const s of [-1, 1]) { p.line(52 + s * 14, 16, 52 + s * 26, 8, '#dc6a62', 5); p.ell(52 + s * 30, 6, 7, 6, '#dc6a62'); p.poly([52 + s * 30, 0, 52 + s * 36, 0, 52 + s * 30, 6], INK); } p.ell(52, 11, 5, 7, '#e0b04e'); for (const x of [8, 96]) p.ell(x, 55, 4, 5, '#f0a03e'); },
+  factory: p => { for (const [x, h] of [[16, 6], [34, 18]]) { p.rect(x, h, 11, 60, '#8a5a4e'); p.in(() => { p.rect(x, h + 4, 11, 3, CREAM); p.rect(x + 8, h, 3, 60, '#6b4440'); }); } wall(p, 8, 54, 88, 48, '#b9826a', '#94604f'); for (let i = 0; i < 3; i++) p.poly([8 + i * 29, 55, 8 + i * 29, 40, 37 + i * 29, 55], '#7c7f8b'); p.ell(76, 30, 15, 15, '#c9a86a'); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.ell(76 + Math.cos(a) * 16, 30 + Math.sin(a) * 16, 4, 4, '#a98a5c'); } p.ell(76, 30, 12, 12, '#dfc488').ell(76, 30, 5, 5, INK); p.rect(38, 72, 28, 30, INK).rect(40, 74, 24, 28, '#8b93a0'); for (let y = 78; y < 102; y += 5) p.rect(40, y, 24, 1, '#5f6674'); win(p, 16, 68, 14, 11); win(p, 74, 68, 14, 11); },
+  greenhouse: p => { p.ell(52, 52, 44, 44, '#a8d8cc').rect(0, 62, 104, 42, null).rect(8, 56, 88, 42, '#a8d8cc').rect(6, 92, 92, 10, '#b98a68'); p.in(() => { p.ell(36, 78, 15, 16, '#4a9370'); p.ell(70, 74, 15, 20, '#3f8560'); p.ell(52, 60, 13, 12, '#6fb580'); bloom(p, 30, 62, 10, '#dc6a62', '#f6cf5b'); bloom(p, 74, 52, 11, '#e98a8f', '#f6cf5b'); bloom(p, 52, 38, 9, '#f6cf5b', '#bd4453'); p.poly([24, 20, 34, 14, 20, 50, 12, 50], '#dff5ec'); p.rect(6, 92, 92, 10, '#b98a68'); for (const x of [8, 29, 51, 73, 94]) p.rect(x, 10, 2, 82, '#fff6df'); for (const y of [34, 56, 76]) p.rect(6, y, 92, 2, '#fff6df'); }); door(p, 44, 70, 16, 32, '#dff5ec'); p.rect(51, 70, 2, 32, '#fff6df').ell(52, 7, 4, 4, '#e0b04e'); },
+  bathtub: p => { for (const x of [18, 78]) p.ell(x, 97, 7, 6, '#e0b04e'); p.poly([6, 52, 98, 52, 90, 88, 78, 95, 26, 95, 14, 88], '#fffaf0'); p.in(() => { p.poly([70, 52, 98, 52, 90, 88, 78, 95, 60, 95], '#d9cfd0'); p.rect(14, 62, 5, 20, '#ffffff'); }); p.rect(2, 46, 100, 8, INK).rect(3, 47, 98, 6, '#f6eee4'); for (const [x, y, r] of [[18, 40, 11], [34, 33, 13], [52, 28, 15], [70, 35, 12], [85, 41, 10]]) { p.ell(x, y, r + 1, r + 1, INK); p.ell(x, y, r, r, '#cfeef0'); p.ell(x - r * .3, y - r * .3, r * .5, r * .5, '#ffffff'); } p.rect(1, 46, 102, 1, INK).rect(3, 47, 98, 6, '#fff6ee'); p.rect(88, 18, 5, 30, '#e0b04e').rect(74, 14, 19, 6, '#e0b04e').rect(74, 18, 5, 8, '#e0b04e').ell(90, 12, 5, 3, '#bd4453'); p.ell(50, 12, 6, 6, '#f6cf5b').ell(54, 19, 9, 5, '#f6cf5b').rect(41, 12, 5, 3, '#e0733f').rect(48, 10, 2, 2, INK); },
+  hatshop: p => { p.rect(18, 62, 68, 40, '#f3e3c2'); p.in(() => { for (let x = 18; x < 86; x += 8) p.rect(x, 62, 1, 40, '#d9bd90'); }); p.ell(52, 58, 50, 10, '#3f2c3c'); p.ell(52, 32, 30, 29, '#5a4250').rect(22, 32, 60, 24, '#5a4250'); p.in(() => { p.ell(42, 24, 14, 13, '#7a5e6a'); p.rect(74, 20, 10, 36, '#4a3444'); p.rect(20, 44, 66, 9, '#e0b04e'); p.rect(20, 44, 66, 2, '#fbe08a'); }); p.in(() => p.ell(40, 57, 30, 4, '#5a4250')); p.rect(70, 36, 12, 12, '#3f8aa3').rect(73, 39, 6, 6, '#a5dbe0'); door(p, 45, 74, 14, 28, '#3f8aa3'); win(p, 24, 76, 14, 13); win(p, 66, 76, 14, 13); },
+  question: p => { const pts = []; for (let i = 0; i <= 40; i++) { const a = -3.3 + i / 40 * 4.5; pts.push([50 + Math.cos(a) * 27, 34 + Math.sin(a) * 25]); } pts.push([52, 66], [50, 74]); pts.forEach(([x, y]) => p.ell(x, y, 9, 9, '#3f8a96')); p.in(() => pts.forEach(([x, y], i) => { p.ell(x - 2, y - 2, 5, 5, '#6fb5b4'); if (i % 4 === 0) p.rect(x + 1, y + 2, 3, 2, '#2f6a7c'); })); p.ell(50, 92, 11, 10, '#f3d3c0'); p.in(() => { p.ell(47, 89, 5, 5, '#fff6ee'); }); p.ell(20, 97, 12, 5, '#c9606a').ell(82, 97, 13, 5, '#c98a4a').line(16, 95, 12, 80, '#c9606a', 3).line(22, 95, 26, 84, '#c9606a', 3).line(80, 95, 78, 78, '#c98a4a', 3).line(86, 95, 92, 82, '#c98a4a', 3); p.ell(24, 40, 4, 4, CREAM).rect(23, 39, 2, 2, INK); },
+  teapot: p => { p.poly([86, 64, 102, 40, 96, 36, 80, 52], '#c9d6cc'); p.ell(12, 64, 12, 15, '#c9d6cc').ell(12, 64, 6, 9, null); p.ell(52, 66, 38, 36, '#e9efe0').rect(0, 102, 104, 2, null); p.in(() => { p.ell(40, 52, 18, 15, '#fffaf0'); p.ell(76, 84, 20, 24, '#c9d6cc'); p.rect(10, 62, 84, 4, '#bd6a50'); for (let x = 16; x < 92; x += 8) p.rect(x, 70, 4, 3, '#bd6a50'); }); p.ell(52, 32, 24, 7, '#bd6a50').ell(52, 29, 19, 6, '#dc8a68').ell(52, 20, 5, 5, '#e0b04e'); door(p, 45, 76, 14, 26, '#7a4a34'); win(p, 24, 78, 11, 10); win(p, 69, 78, 11, 10); },
+};
+
+// ---------- People: 20 x 30, four directions, three walk frames ----------
+function person(o) {
+  const f = (dir, step) => art(20, 30, p => {
+    const b = step ? 1 : 0, s = o.skin || '#f3cfa4', c = o.coat, cd = o.coatD, h = o.hair;
+    const L = step === 1 ? 2 : 0, R = step === 2 ? 2 : 0;
+    if (dir === 'left') { p.rect(6 - (step ? 1 : 0), 24, 4, 4 - L, o.pants).rect(10 + (step ? 1 : 0), 24, 4, 4 - R, o.pants); } else { p.rect(6, 24, 3, 4 - L, o.pants).rect(11, 24, 3, 4 - R, o.pants); }
+    p.rect(5, 15 + b, 10, 10 - b, c).rect(5, 22, 10, 2, cd);
+    if (dir === 'left') { p.rect(8, 17 + b, 3, 5, cd).rect(8, 21 + b, 3, 2, s); } else { p.rect(3, 16 + b, 2, 6, cd).rect(15, 16 + b, 2, 6, cd).rect(3, 21 + b, 2, 2, s).rect(15, 21 + b, 2, 2, s); if (dir === 'down' && o.scarf) p.rect(6, 15 + b, 8, 2, o.scarf).rect(11, 16 + b, 2, 5, o.scarf); }
+    p.ell(10, 9 + b, 7.5, 6.6, h);
+    if (dir === 'down') { p.rect(5, 8 + b, 10, 6, s).rect(6, 14 + b, 8, 1, s); p.rect(6, 9 + b, 2, 3, INK).rect(12, 9 + b, 2, 3, INK); p.rect(5, 7 + b, 4, 2, h).rect(11, 7 + b, 4, 1, h); p.set(5, 12 + b, '#e79a86').set(14, 12 + b, '#e79a86'); if (o.beard) p.rect(6, 12 + b, 8, 4, o.beard); }
+    if (dir === 'left') { p.rect(3, 8 + b, 7, 6, s).rect(5, 9 + b, 2, 3, INK); p.rect(3, 6 + b, 6, 2, h); if (o.beard) p.rect(3, 12 + b, 6, 4, o.beard); }
+    if (o.hat) { const H = o.hat, D = o.hatD; p.ell(10, 5 + b, 7.4, 4.6, H); p.in(() => p.rect(2, 6 + b, 16, 2, D)); if (dir === 'down') p.rect(4, 7 + b, 12, 1, D); if (dir === 'left') p.rect(0, 7 + b, 9, 2, H); if (o.feather) p.line(14, 5 + b, 17, 0 + b, o.feather, 2); }
+    if (o.pack && dir !== 'down') p.rect(dir === 'up' ? 6 : 12, 15 + b, dir === 'up' ? 8 : 4, 8, o.pack).rect(dir === 'up' ? 6 : 12, 15 + b, dir === 'up' ? 8 : 4, 2, '#dca870');
+  });
+  const out = {}; for (const d of ['down', 'up', 'left']) out[d] = [f(d, 0), f(d, 1), f(d, 2)];
+  out.right = out.left.map(c => { const r = canvas(c.width, c.height), x = r.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return r; });
+  return out;
+}
+const HAIR = ['#7a4a34', '#3f2c3c', '#d99a52', '#c9b8a8', '#a8494a', '#5a4250'], SKIN = ['#f3cfa4', '#d9a278', '#a87452', '#f8ddba', '#8a5a42'], COAT = [['#bd4453', '#98343f'], ['#4d6a8f', '#3c5578'], ['#74853a', '#5c6c30'], ['#73599b', '#5a447c'], ['#e0a040', '#b87c30'], ['#3f8a89', '#2f6b6f'], ['#efe0c4', '#cdb890']];
+const personFrom = (seed, extra = {}) => { const r = mulberry(seed), c = COAT[r() * COAT.length | 0], hat = r() < .45 && COAT[r() * COAT.length | 0]; return person({ skin: SKIN[r() * 5 | 0], hair: HAIR[r() * 6 | 0], coat: c[0], coatD: c[1], pants: '#4a4458', hat: hat && hat[0], hatD: hat && hat[1], ...extra }); };
+const PLAYER = { skin: '#f3cfa4', hair: '#7a4a34', coat: '#bd4453', coatD: '#98343f', pants: '#4d5a7c', hat: '#3f8aa3', hatD: '#2f6b80', scarf: '#f6cf5b', pack: '#b07d52', feather: '#fff6df' };
+
+// ---------- Tall grass ----------
+function grassTile([d, m, l, tips], seed) {
+  return art(T, T + 6, p => {
+    const r = mulberry(seed);
+    for (const [y, c, n] of [[13, d, 7], [20, m, 6], [27, m, 7]]) for (let i = 0; i < n; i++) { const x = 1 + i * 3.3 + r() * 2, h = 8 + r() * 4; p.poly([x - 1, y, x + 2.5, y, x + (r() - .5) * 5, y - h], c); if (c === m) p.line(x, y - 1, x + .5, y - h * .6, l); }
+    for (let i = 0; i < 4; i++) if (r() < .75) { const x = 3 + r() * 17, y = 4 + r() * 16, c = tips[r() * tips.length | 0]; p.rect(x, y, 2, 2, c).set(x - 1, y, c).set(x, y - 1, c); }
+  });
+}
+
+// ---------- Drifting particles, also used for attack effects ----------
+function mote(x, k, px, py, t, s = 1) {
+  const r = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(Math.round(px + a * s), Math.round(py + b * s), w * s, h * s); }, w = Math.sin(t * 4) > 0;
+  switch (k) {
+    case 'page': r(INK, -4, -3, 8, 7); r('#fff6df', -3, -2, 6, 5); r('#b89f78', -2, w ? -1 : 0, 4, 1); r('#b89f78', -2, 2, 3, 1); break;
+    case 'star': r('#f6cf5b', -1, -3, 2, 6); r('#f6cf5b', -3, -1, 6, 2); if (w) r('#ffffff', -1, -1, 2, 2); break;
+    case 'ash': r(w ? '#ffd978' : '#ee8a3a', -1, -1, 2, 2); break;
+    case 'flame': r('#d9502e', -3, -2, 6, 6); r('#ee8a3a', -2, -5, 4, 8); r('#ffd978', -1, -1, 2, 4); break;
+    case 'bubble': r('#ffffff', -2, -3, 4, 1); r('#8fcbd4', -2, 2, 4, 1); r('#ffffff', -3, -2, 1, 4); r('#8fcbd4', 2, -2, 1, 4); r('#ffffff', -1, -2, 1, 1); break;
+    case 'leaf': r('#55703a', w ? -3 : -1, -1, w ? 6 : 3, w ? 2 : 4); r('#a5b55e', -1, 0, 3, 1); break;
+    case 'petal': r('#e98a8f', -2, -1, w ? 4 : 2, 2); r('#fbd6cc', -1, -1, 1, 1); break;
+    case 'spray': r('#ffffff', -1, -1, 2, 1); r('#ffffff', 2, 0, 2, 1); break;
+    case 'drop': r('#3a789a', -2, -1, 4, 4); r('#8fcbd4', -1, -3, 2, 5); r('#ffffff', -1, 0, 1, 1); break;
+    case 'confetti': r(['#bd4453', '#f6cf5b', '#3f8aa3', '#fff6df'][Math.abs(px * 7 + py | 0) >> 5 & 3], -1, -1, w ? 3 : 1, w ? 1 : 3); break;
+    case 'note': r(INK, -3, 1, 4, 3); r(INK, 0, -5, 1, 7); r(INK, 0, -5, 4, 2); r('#f6cf5b', -2, 2, 2, 1); break;
+    case 'snow': r('#ffffff', -1, -1, 2, 2); break;
+    case 'spark': r(w ? '#ffffff' : '#ffd978', -1, -1, 2, 1); r('#ee8a3a', 1, 0, 1, 1); break;
+    case 'steam': x.globalAlpha *= .5; r('#fffaf0', -2, -2, 4, 3); r('#fffaf0', 0, -4, 3, 3); x.globalAlpha = 1; break;
+    case 'bolt': r(INK, -4, -4, 8, 8); r('#c3c9d0', -3, -3, 6, 6); r(INK, -1, -1, 2, 2); break;
+    case 'orb': r('#73599b', -3, -3, 6, 6); r('#bfb0e4', -2, -2, 4, 4); r('#ffffff', -1, -2, 2, 2); break;
+    case 'bump': r('#ffffff', -4, -1, 8, 2); r('#ffffff', -1, -4, 2, 8); r('#f6cf5b', -2, -2, 4, 4); break;
+  }
+}
+const TYPEFX = { Ember: 'flame', Tide: 'drop', Leaf: 'leaf', Mystic: 'orb', Steel: 'bolt', Revel: 'note', Plain: 'bump' };
+
+const SPR = {}, FOLK = {}; // creature images / cached people
+const loadSprites = () => Promise.all(ORDER.map(k => new Promise((ok, no) => { const i = new Image(); i.onload = () => { SPR[k] = i; ok(); }; i.onerror = () => no(new Error('sprite ' + k)); i.src = `sprites/${k}.png`; })));
+const IMG = {}; // props
+function buildArt() {
+  for (const k in PROPS) IMG[k] = PROPS[k]();
+  for (const k in MARKS) IMG['m_' + k] = art(104, 104, MARKS[k]);
+  for (const k in BIOMES) IMG['g_' + k] = [1, 2, 3].map(s => grassTile(BIOMES[k].t, s * 31));
+}

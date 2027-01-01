@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oddlings</title>
+<meta name="claude:search" content="Oddlings is a pixel art monster-collecting RPG in the spirit of handheld classics. Walk a 15-region world where each of 14 creatures has its own biome, befriend them, fight turn-based bouts, win 14 sigils from Wardens and light a ring of stones. Plays with keyboard or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="sprites/umbrasol.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="titling">
+<main id="stage">
+  <div id="frame">
+    <canvas id="screen" width="360" height="240" aria-label="Game screen"></canvas>
+    <div id="title" hidden><h1>Oddlings</h1><p>Fourteen creatures. Fourteen lands.</p></div>
+    <button id="menuBtn" hidden>Menu</button>
+    <div id="foebox" class="hp" hidden></div>
+    <div id="mebox" class="hp" hidden></div>
+    <div id="dlg" hidden><b></b><p aria-live="polite"></p><i aria-hidden="true"></i></div>
+    <div id="ui"></div>
+    <div id="loading"><strong>Waking the Oddlings</strong><span><i></i></span></div>
+  </div>
+</main>
+<div id="pad">
+  <div id="dpad" role="group" aria-label="Movement pad"><u></u><u></u></div>
+  <div id="ab"><button id="btnB" aria-label="B: back, hold to run">B</button><button id="btnA" aria-label="A: confirm">A</button></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

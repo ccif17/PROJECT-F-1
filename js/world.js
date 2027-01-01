@@ -1,0 +1,209 @@
+'use strict';
+// World: 5 x 3 regions, each a hand-ruled but seeded layout. Same map every time.
+const RW = 28, RH = 22, WW = RW * 5, WH = RH * 3, CX = 14, CY = 11;
+const GROUND = 0, PATH = 1, LIQ = 2, GRASS = 3;
+const kind = new Uint8Array(WW * WH), solid = new Uint8Array(WW * WH), open = new Uint8Array(WW * WH);
+const at = (x, y) => y * WW + x, inside = (x, y) => x >= 0 && y >= 0 && x < WW && y < WH;
+const regionAt = (x, y) => WORLD[clamp(Math.floor(y / RH), 0, 2)][clamp(Math.floor(x / RW), 0, 4)];
+const regionPos = id => { for (let y = 0; y < 3; y++) { const x = WORLD[y].indexOf(id); if (x >= 0) return [x, y]; } };
+const centre = id => { const [x, y] = regionPos(id); return [x * RW + CX, y * RH + CY]; };
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+const propRows = Array.from({ length: WH }, () => []); // drawn bottom-anchored, sorted by row
+const things = new Map();  // tile index -> {type,...} you can interact with
+const npcs = [], pickups = [], ground = {};
+const prop = (img, x, y, o = {}) => { propRows[y].push({ img, x: x * T + 12 + (o.dx || 0), y: y * T + 22 + (o.dy || 0) }); solid[at(x, y)] = 1; };
+
+function genRegion(id, rx, ry) {
+  const B = BIOMES[id], ox = rx * RW, oy = ry * RH, r = mulberry(1009 * (rx + 1) + 97 * (ry + 1)), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
+  const K = (x, y) => kind[at(ox + x, oy + y)], set = (x, y, v) => { if (x >= 0 && y >= 0 && x < RW && y < RH) kind[at(ox + x, oy + y)] = v; };
+  const stamp = (x, y) => { for (const a of [-1, 0]) for (const b of [-1, 0]) set(x + a, y + b, PATH); };
+  const walk = pts => { for (let i = 0; i + 1 < pts.length; i++) { let [x, y] = pts[i]; const [X, Y] = pts[i + 1]; while (x !== X || y !== Y) { stamp(x, y); if (x !== X) x += Math.sign(X - x); else y += Math.sign(Y - y); } stamp(x, y); } };
+  const hub = id === 'hub', R = hub ? 4 : 2;
+  const gates = { up: ry > 0, down: ry < 2, left: rx > 0, right: rx < 4 };
+
+  // paths from each gate to a plaza in the middle
+  const wob = () => ri(2, 4) * (r() < .5 ? -1 : 1) * (hub ? 0 : 1), a = wob(), b = wob(), c = wob(), d = wob();
+  if (gates.up) walk([[CX, 0], [CX, 3], [CX + a, 3], [CX + a, 7], [CX, 7], [CX, CY]]);
+  if (gates.down) walk([[CX, RH], [CX, RH - 3], [CX + b, RH - 3], [CX + b, 16], [CX, 16], [CX, CY]]);
+  if (gates.left) walk([[0, CY], [3, CY], [3, CY + c], [8, CY + c], [8, CY], [CX, CY]]);
+  if (gates.right) walk([[RW, CY], [RW - 3, CY], [RW - 3, CY + d], [20, CY + d], [20, CY], [CX, CY]]);
+  for (let y = -R; y <= R; y++) for (let x = -R - 1; x <= R; x++) set(CX + x, CY + y, PATH);
+
+  const reserve = new Set(), res = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) reserve.add((y + j) * RW + x + i); };
+  const free = (x, y) => x > 0 && y > 0 && x < RW - 1 && y < RH - 1 && !reserve.has(y * RW + x) && K(x, y) !== PATH;
+  const building = (img, x, y, w, h, t) => { // top-left tile and footprint
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { solid[at(ox + x + i, oy + y + j)] = 1; set(x + i, y + j, GROUND); if (t) things.set(at(ox + x + i, oy + y + j), t); }
+    propRows[oy + y + h - 1].push({ img, x: (ox + x) * T + w * 12, y: (oy + y + h) * T - 1 }); res(x - 1, y - 2, w + 2, h + 4);
+  };
+  const npc = o => { o.x += ox; o.y += oy; o.px = o.x * T; o.py = o.y * T; o.dir ||= 'down'; o.home = [o.x, o.y, o.dir]; o.region = id; npcs.push(o); reserve.add((o.y - oy) * RW + o.x - ox); };
+
+  let wardenAt;
+  if (hub) {
+    building('lab', 4, 4, 4, 3, { type: 'say', text: 'Fieldwick\'s Study. A sign reads: "In the garden. Mind the door, it is also in the garden."' });
+    building('shop', 20, 4, 4, 3, { type: 'say', text: 'The Button Counter. Open whenever Mabel is standing outside it.' });
+    building('lodge', 4, 14, 4, 3, { type: 'say', text: 'The Oddling Lodge. Something inside is snoring in harmony.' });
+    building('fountain', 12, 10, 3, 2, { type: 'camp' });
+    walk([[9, 8], [6, 8]]); walk([[19, 8], [23, 8]]); walk([[9, 13], [9, 18], [6, 18]]);
+    npc({ key: 'prof', name: 'Prof. Fieldwick', look: { hair: '#efe3d0', coat: '#efe0c4', coatD: '#cdb890', beard: '#efe3d0', skin: '#f3cfa4' }, x: 6, y: 7 });
+    npc({ key: 'shop', name: 'Mabel', look: { hair: '#a8494a', coat: '#74853a', coatD: '#5c6c30', skin: '#d9a278' }, x: 22, y: 7 });
+    npc({ key: 'lodge', name: 'Otis', look: { hair: '#3f2c3c', coat: '#4d6a8f', coatD: '#3c5578', skin: '#a87452', hat: '#e0a040', hatD: '#b87c30' }, x: 6, y: 17 });
+    npc({ key: 'champ', name: 'Ondine', look: { hair: '#c9b8a8', coat: '#73599b', coatD: '#5a447c', skin: '#8a5a42', scarf: '#f6cf5b' }, x: 21, y: 16 });
+    npc({ key: 'kid', name: 'Nell', look: { hair: '#d99a52', coat: '#e0a040', coatD: '#b87c30' }, x: 11, y: 17, dir: 'right' });
+    ORDER.forEach((sp, i) => { const an = i / 14 * Math.PI * 2 - Math.PI / 2, x = ox + 21 + Math.round(Math.cos(an) * 4.2), y = oy + 16 + Math.round(Math.sin(an) * 3.2); things.set(at(x, y), { type: 'stone', sp }); solid[at(x, y)] = 1; propRows[y].push({ stone: HOME[sp], x: x * T + 12, y: y * T + 22 }); reserve.add((y - oy) * RW + x - ox); });
+    res(18, 13, 7, 7); walk([[CX + 4, CY + 4], [CX + 4, 16], [22, 16]]);
+    // open the ring where the path enters
+    for (const [x, y] of [[17, 16], [17, 15], [16, 16]]) { const i = at(ox + x, oy + y); if (things.get(i)?.type !== 'stone') solid[i] = 0; }
+  } else {
+    const left = r() < .5, top = r() < .5, lx = left ? 4 : 20, ly = top ? 3 : 14, wx = lx + 1, wy = ly + 3;
+    building('m_' + B.mark, lx, ly, 4, 3, { type: 'say', text: B.n + '. The door is shut. ' + B.w + ' is standing right outside it.' });
+    walk(top ? [[wx + 1, wy + 1], [CX, wy + 1], [CX, CY]] : [[wx + 1, wy + 1], [CX, wy + 1], [CX, CY]]);
+    wardenAt = [wx + 1, wy];
+    npc({ key: 'w_' + id, warden: id, name: B.w, x: wx + 1, y: wy, look: { seed: 500 + rx * 7 + ry * 31, scarf: '#f6cf5b' } });
+    prop('camp', ox + CX - 1, oy + CY - 1); things.set(at(ox + CX - 1, oy + CY - 1), { type: 'camp', id });
+    prop('sign', ox + CX + 2, oy + CY - 3); set(CX + 2, CY - 3, GROUND);
+    const nb = Object.entries(gates).filter(g => g[1]).map(([k]) => [{ up: 'North', down: 'South', left: 'West', right: 'East' }[k], BIOMES[WORLD[ry + DIRS[k][1]][rx + DIRS[k][0]]].n]);
+    things.set(at(ox + CX + 2, oy + CY - 3), { type: 'say', text: nb.map(n => n.join(': ')).join('. ') + '.' }); reserve.add((CY - 3) * RW + CX + 2);
+  }
+
+  // liquid and tall grass blobs
+  const blob = (v, x0, y0, rw, rh) => { for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) if (((x - x0) / rw) ** 2 + ((y - y0) / rh) ** 2 + (r() - .5) * .25 < 1 && free(x, y) && (v === LIQ ? K(x, y) === GROUND && ![[-1, 0], [1, 0], [0, 1], [0, -1]].some(([a, b]) => K(x + a, y + b) === PATH) : K(x, y) === GROUND)) set(x, y, v); };
+  const quads = [[7, 5], [21, 5], [7, 17], [21, 17]];
+  if (id === 'wharf') for (let y = 18; y < RH; y++) for (let x = 0; x < RW; x++) if (K(x, y) !== PATH) set(x, y, LIQ);
+  if (!hub) { quads.sort(() => r() - .5).slice(0, id === 'reef' ? 4 : 2).forEach(([x, y]) => blob(LIQ, x + ri(-2, 2), y + ri(-1, 1), ri(3, 4), 2.3)); }
+  for (const [x, y] of hub ? [[24, 11], [3, 11]] : [...quads, [CX - 4, 4], [CX + 5, 17], [4, CY], [RW - 5, CY]]) blob(GRASS, x + ri(-2, 2), y + ri(-1, 1), hub ? 1.5 : ri(3, 5), hub ? 1.5 : ri(2, 3));
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (K(x, y) === LIQ) solid[at(ox + x, oy + y)] = 1;
+
+  // walls, then scattered scenery
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+    const e = Math.min(x, y, RW - 1 - x, RH - 1 - y), k = K(x, y), i = at(ox + x, oy + y);
+    if (k === PATH || k === LIQ || solid[i] || (e && reserve.has(y * RW + x))) continue;
+    if (e === 0 || (e === 1 && r() < .22)) { set(x, y, GROUND); prop(B.walls[r() < .68 ? 0 : 1], ox + x, oy + y, { dx: ri(-2, 2) }); }
+    else if (k === GROUND && r() < (hub ? .05 : .085)) prop(B.props[ri(0, B.props.length - 1)], ox + x, oy + y, { dx: ri(-3, 3) });
+  }
+  const flood = () => { const seen = new Set(), q = [hub ? [CX - 4, CY + 2] : [CX, CY]]; const occ = new Set(npcs.filter(n => n.region === id).map(n => (n.y - oy) * RW + n.x - ox)); while (q.length) { const [x, y] = q.pop(), k = y * RW + x; if (x < 0 || y < 0 || x >= RW || y >= RH || seen.has(k) || occ.has(k) || solid[at(ox + x, oy + y)]) continue; seen.add(k); q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); } return seen; };
+  let ok = flood();
+  const spots = () => [...ok].map(k => [k % RW, k / RW | 0]).filter(([x, y]) => K(x, y) !== PATH && x > 1 && y > 1 && x < RW - 2 && y < RH - 2 && !reserve.has(y * RW + x));
+  if (!hub) {
+    const reg = ry * 5 + rx;
+    for (let n = 0; n < 2; n++) for (let t = 0; t < 500; t++) {
+      const s = spots(), [x, y] = s[ri(0, s.length - 1)], dir = Object.keys(DIRS)[ri(0, 3)], [dx, dy] = DIRS[dir]; let hit = false;
+      for (let k = 1; k <= 3; k++) { const X = x + dx * k, Y = y + dy * k; if (X < 1 || Y < 1 || X > RW - 2 || Y > RH - 2 || solid[at(ox + X, oy + Y)]) break; if (K(X, Y) === PATH) { hit = true; break; } }
+      if (!hit || (wardenAt && Math.hypot(x - wardenAt[0], y - wardenAt[1]) < 4) || npcs.some(o => o.region === id && Math.hypot(o.x - ox - x, o.y - oy - y) < 6)) continue;
+      const tr = TRAINERS[(reg * 2 + n) % TRAINERS.length]; npc({ key: `t_${id}_${n}`, trainer: id, line: tr, name: tr[0], x, y, dir, look: { seed: reg * 13 + n * 7 + 3 } }); break;
+    }
+    ok = flood(); const s = spots(), q = s[ri(0, s.length - 1)];
+    npc({ key: 'f_' + id, text: B.f, name: pickOf2(['Traveller', 'Rambler', 'Local'], r), x: q[0], y: q[1], look: { seed: reg * 29 + 11 } });
+    ok = flood();
+    for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['bell', 'tonic', pickOf2(['tea', 'feast', 'bell'], r)][n], n: n ? 1 : 2 }); }
+  }
+  for (const k of ok) open[at(ox + k % RW, oy + (k / RW | 0))] = 1;
+}
+const pickOf2 = (a, r) => a[Math.floor(r() * a.length)];
+
+function genWorld() {
+  WORLD.forEach((row, y) => row.forEach((id, x) => genRegion(id, x, y)));
+  for (const n of npcs) FOLK[n.key] = n.look.seed ? personFrom(n.look.seed, n.look.scarf ? { scarf: n.look.scarf } : {}) : person({ pants: '#4a4458', ...n.look });
+  FOLK.player = person(PLAYER);
+}
+
+// ---------- Ground painting: soft-edged masks so paths and water get organic, inked banks ----------
+const NZ = 128, noiseTab = (() => { const r = mulberry(77), g = Array.from({ length: 256 }, r), o = new Float32Array(NZ * NZ), s = t => t * t * (3 - 2 * t); for (let y = 0; y < NZ; y++) for (let x = 0; x < NZ; x++) { const u = x / 8, v = y / 8, i = u | 0, j = v | 0, a = s(u - i), b = s(v - j), G = (p, q) => g[(q % 16) * 16 + p % 16]; o[y * NZ + x] = (G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b; } return o; })();
+const noise = (x, y) => noiseTab[((y | 0) & 127) * NZ + ((x | 0) & 127)];
+function pattern(k, x, y, n) { // 0 base, 1 dark, 2 light
+  switch (k) {
+    case 'flag': { const oy = y / 16 | 0, X = x + (oy % 2) * 12, e = X % 24, f = y % 16; return e === 0 || f === 0 ? 1 : e === 1 || f === 1 ? 2 : (Math.imul(oy, 7) + (X / 24 | 0) * 3) % 9 === 0 ? 1 : 0; }
+    case 'tile': { const a = (x + y) % 24, b = (x - y + 9600) % 24; return a === 0 || b === 0 ? 1 : ((x + y) / 24 | 0) % 2 === 0 && ((x - y + 9600) / 24 | 0) % 2 === 0 ? 2 : 0; }
+    case 'plate': { const a = x % 48, b = y % 48; return a === 0 || b === 0 ? 1 : a === 1 || b === 1 ? 2 : (a === 5 || a === 43) && (b === 5 || b === 43) ? 1 : ((x / 48 | 0) + (y / 48 | 0)) % 3 === 0 && b > 18 && b < 30 && (x + y) % 6 < 2 && a > 8 && a < 40 ? 1 : 0; }
+    case 'mow': return (x / 24 | 0) % 2 ? 2 : 0;
+    case 'plank': return y % 8 === 0 || (x + (y / 8 | 0) * 17) % 48 === 0 ? 1 : 0;
+  } return n > .66 ? 1 : n < .32 ? 2 : 0;
+}
+function paintRegion(rx, ry) {
+  const w = RW * T, h = RH * T, c = canvas(w, h), x2 = c.getContext('2d'), im = x2.createImageData(w, h), d = im.data;
+  const ox = rx * w, oy = ry * h, rgb = {}, H = s => rgb[s] ||= hex(s), ink = hex(INK);
+  const k = (x, y) => kind[at(clamp(x, 0, WW - 1), clamp(y, 0, WH - 1))];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const wx = ox + x, wy = oy + y, n1 = noise(wx * .7, wy * .7), n2 = noise(wy * 1.9 + 40, wx * 1.9);
+    const B = BIOMES[WORLD[clamp(Math.floor((wy + (n1 - .5) * 26) / h), 0, 2)][clamp(Math.floor((wx + (n2 - .5) * 26) / w), 0, 4)]];
+    const u = (wx + (n2 - .5) * 9) / T - .5, v = (wy + (n1 - .5) * 9) / T - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+    const k0 = k(i, j), k1 = k(i + 1, j), k2 = k(i, j + 1), k3 = k(i + 1, j + 1), m = K => (k0 === K) * (1 - a) * (1 - b) + (k1 === K) * a * (1 - b) + (k2 === K) * (1 - a) * b + (k3 === K) * a * b;
+    const L = m(LIQ), P = m(PATH); let col;
+    if (L > .5) col = L < .58 ? ink : L < .68 ? H(B.l[2]) : L > .97 && n1 > .45 ? H(B.l[0]) : H(B.l[1]);
+    else if (P > .5) { const q = pattern(B.pp, wx, wy, n2); col = P < .57 ? H(B.p[1]) : H(B.p[q === 1 ? 1 : 0]); }
+    else { const q = pattern(B.gp, wx, wy, n1); col = L > .4 || P > .42 ? H(B.g[1]) : H(B.g[q]); }
+    const o = (y * w + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+  }
+  x2.putImageData(im, 0, 0);
+  const B = BIOMES[WORLD[ry][rx]], r = mulberry(rx * 31 + ry * 7 + 5); // tufts and flecks
+  for (let n = 0; n < 420; n++) { const x = r() * w | 0, y = r() * h | 0, K = k((ox + x) / T | 0, (oy + y) / T | 0); if (K === LIQ) continue; x2.fillStyle = K === PATH ? B.p[1] : n % 3 ? B.g[1] : B.g[2]; if (K === PATH || B.gp) x2.fillRect(x, y, 2, 1); else { x2.fillRect(x, y, 1, 3); x2.fillRect(x + 2, y - 1, 1, 4); x2.fillRect(x + 4, y, 1, 3); } }
+  // tall grass, drawn over the ground in rows
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (k(rx * RW + x, ry * RH + y) === GRASS) x2.drawImage(IMG['g_' + WORLD[ry][rx]][(x * 7 + y * 3) % 3], x * T, y * T - 6);
+  return c;
+}
+
+// ---------- Roaming creatures ----------
+let roamers = [];
+function stockRoamers(pl, force) {
+  const id = regionAt(pl.x, pl.y); roamers = roamers.filter(r => force ? false : Math.hypot(r.x - pl.x, r.y - pl.y) < 34);
+  const sp = BIOMES[id].sp; if (!sp) return;
+  const [rx, ry] = regionPos(id);
+  for (let t = 0; t < 60 && roamers.filter(r => r.region === id).length < 6; t++) {
+    const x = rx * RW + 2 + rnd(RW - 4), y = ry * RH + 2 + rnd(RH - 4), i = at(x, y);
+    if (!open[i] || kind[i] === PATH || Math.hypot(x - pl.x, y - pl.y) < (force ? 4 : 9) || blocked(x, y) || roamers.some(r => Math.hypot(r.x - x, r.y - y) < 4)) continue;
+    roamers.push({ sp, region: id, x, y, px: x * T, py: y * T, t: Math.random() * 3, ph: Math.random() * 6, flip: Math.random() < .5 });
+  }
+}
+function npcAt(x, y) { return npcs.find(n => n.x === x && n.y === y); }
+function roamerAt(x, y) { return roamers.find(r => r.x === x && r.y === y); }
+function blocked(x, y) { return !inside(x, y) || solid[at(x, y)] || !!npcAt(x, y) || !!roamerAt(x, y); }
+function updateRoamers(dt, pl) {
+  for (const r of roamers) {
+    const tx = r.x * T, ty = r.y * T, s = 34 * dt; r.ph += dt; r.moving = r.px !== tx || r.py !== ty;
+    if (r.moving) { r.px += clamp(tx - r.px, -s, s); r.py += clamp(ty - r.py, -s, s); continue; }
+    if ((r.t -= dt) > 0) continue; r.t = .8 + Math.random() * 3;
+    const [dx, dy] = pickOf(Object.values(DIRS)), X = r.x + dx, Y = r.y + dy;
+    if (!blocked(X, Y) && open[at(X, Y)] && kind[at(X, Y)] !== PATH && regionAt(X, Y) === r.region && !(pl.x === X && pl.y === Y) && !(pl.tx === X && pl.ty === Y)) { r.x = X; r.y = Y; if (dx) r.flip = dx > 0; }
+  }
+}
+
+// ---------- Drawing ----------
+const motes = Array.from({ length: 30 }, () => ({ x: Math.random() * 600, y: Math.random() * 400, s: .5 + Math.random(), p: Math.random() * 9 }));
+function drawMotes(x, W, H, fx, t, dt, camx = 0, camy = 0) {
+  const up = { bubble: 1, steam: 1, ash: 1, star: 0 }[fx]; let i = 0;
+  const count = { star: 18, spray: 10, spark: 12, steam: 14, bubble: 18, page: 9, leaf: 14 }[fx] || 22;
+  for (const m of motes) {
+    if (i++ >= count) break; const v = { snow: 22, confetti: 26, page: 12, star: 0, spray: 3 }[fx] ?? 15;
+    m.y += (up ? -1 : 1) * v * m.s * dt; m.x += (Math.sin(t * .8 + m.p) * 9 + (fx === 'spray' || fx === 'page' ? 12 : 0)) * dt;
+    const X = ((m.x - camx) % (W + 20) + W + 20) % (W + 20) - 10, Y = ((m.y - camy) % (H + 20) + H + 20) % (H + 20) - 10;
+    if (fx === 'star' && Math.sin(t * 2 + m.p * 5) < .2) continue; mote(x, fx, X, Y, t + m.p);
+  }
+}
+const shadow = (x, cx, cy, r) => { x.fillStyle = 'rgba(42,26,46,.28)'; for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - (j / 3.6) ** 2)); x.fillRect(Math.round(cx) - w, Math.round(cy) + j, w * 2, 1); } };
+function drawCreature(x, sp, cx, by, flip, s = 1) { const im = SPR[sp], w = im.width * s, h = im.height * s; x.save(); x.translate(Math.round(cx), Math.round(by)); if (flip) x.scale(-1, 1); x.drawImage(im, -Math.round(w / 2), -h, w, h); x.restore(); }
+
+function drawWorld(x, W, H, pl, t, dt, save) {
+  const camx = Math.round(clamp(pl.px + 12 - W / 2, 0, WW * T - W)), camy = Math.round(clamp(pl.py + 8 - H / 2, 0, WH * T - H));
+  for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) { const X = rx * RW * T - camx, Y = ry * RH * T - camy; if (X < W && Y < H && X + RW * T > 0 && Y + RH * T > 0) x.drawImage(ground[rx + ',' + ry], X, Y); }
+  const x0 = Math.floor(camx / T), y0 = Math.floor(camy / T), x1 = Math.ceil((camx + W) / T), y1 = Math.ceil((camy + H) / T);
+  for (let y = y0; y < y1; y++) for (let X = x0; X < x1; X++) if (inside(X, y) && kind[at(X, y)] === LIQ) { // glints
+    const s = (X * 37 + y * 91) % 7, ph = (t * .35 + s * .31) % 1; if (ph < .6 && s < 4) { x.fillStyle = BIOMES[regionAt(X, y)].l[2]; const w = Math.round(Math.sin(ph / .6 * Math.PI) * 8); x.fillRect(X * T - camx + 5 + s * 2, y * T - camy + 6 + s * 4, w, 1); if (w > 4) x.fillRect(X * T - camx + 8 + s * 2, y * T - camy + 8 + s * 4, w - 4, 1); }
+  }
+  const list = [];
+  for (let y = Math.max(0, y0 - 1); y < Math.min(WH, y1 + 5); y++) for (const p of propRows[y]) if (p.x > camx - 60 && p.x < camx + W + 60) list.push({ y: p.y, f: () => { const im = p.stone ? IMG[save.sigils[p.stone] ? 'stone1' : 'stone0'] : IMG[p.img]; x.drawImage(im, Math.round(p.x - im.width / 2) - camx, Math.round(p.y - im.height) - camy); if (p.img === 'camp') { x.globalAlpha = .16 + Math.sin(t * 5) * .04; x.fillStyle = '#ffe08a'; x.beginPath(); x.arc(p.x - camx, p.y - 26 - camy, 26, 0, 7); x.fill(); x.globalAlpha = 1; } } });
+  const vis = o => o.px > camx - 80 && o.px < camx + W + 60 && o.py > camy - 60 && o.py < camy + H + 80;
+  const cover = (o, n = 1) => { for (let i = -(n - 1) / 2; i <= (n - 1) / 2; i++) { const X = o.x + Math.round(i), id = regionAt(o.x, o.y), g = IMG['g_' + id][1]; x.drawImage(g, 0, 15, T, 15, Math.round(o.px + i * T) - camx, Math.round(o.py) + 9 - camy, T, 15); } };
+  for (const p of pickups) if (!save.got[p.key]) { const o = { px: p.x * T, py: p.y * T }; if (vis(o)) list.push({ y: o.py + 18, f: () => { x.drawImage(IMG.parcel, o.px + 3 - camx, o.py + 3 - camy); if ((t + p.x) % 2 < .5) mote(x, 'star', o.px + 18 - camx, o.py + 4 - camy, t); } }); }
+  const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 2 - camx, Math.round(o.py) - 7 - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
+  const gait = [0, 1, 0, 2];
+  for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 8 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
+  for (const r of roamers) if (vis(r)) list.push({ y: r.py + 21, f: () => {
+    const D = DEX[r.sp], fl = D.fly || D.swim, cx = r.px + 12 - camx, hop = fl ? 7 + Math.sin(r.ph * 2.4) * 3 : r.moving ? Math.abs(Math.sin(r.ph * 9)) * 4 : 0;
+    if (!D.bust) shadow(x, cx, r.py + 20 - camy, SPR[r.sp].width * .32); drawCreature(x, r.sp, cx, r.py + 21 - camy - hop, r.flip);
+    if (D.bust) cover(r, r.sp === 'verdrake' ? 4 : 3); else if (!fl && kind[at(r.x, r.y)] === GRASS) cover(r, 2);
+  } });
+  list.push({ y: pl.py + 22.5, f: body(pl, 'player', pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0) });
+  list.sort((a, b) => a.y - b.y).forEach(o => o.f());
+  drawMotes(x, W, H, BIOMES[regionAt(pl.x, pl.y)].fx, t, dt, camx, camy);
+}
