@@ -127,10 +127,10 @@ function pattern(k, x, y, n) { // 0 base, 1 dark, 2 light
   } return n > .66 ? 1 : n < .32 ? 2 : 0;
 }
 const ramps = {}; // nine-step colour ramp per biome: dark, base, light
-const ramp = id => ramps[id] ||= (() => { const [b, d, l] = BIOMES[id].g.map(hex), m = (p, q, t) => p.map((v, i) => Math.round(v + (q[i] - v) * t)); return Array.from({ length: 9 }, (_, i) => i < 4 ? m(d, b, i / 4) : m(b, l, (i - 4) / 4)); })();
+const ramp = id => ramps[id] ||= (() => { const [b, d, l] = landOf(id).g.map(hex), m = (p, q, t) => p.map((v, i) => Math.round(v + (q[i] - v) * t)); return Array.from({ length: 9 }, (_, i) => i < 4 ? m(d, b, i / 4) : m(b, l, (i - 4) / 4)); })();
 /** Brushed turf: long diagonal strokes over a soft cloud, or the biome's own paving. */
 function turf(id, x, y) {
-  const B = BIOMES[id], R = ramp(id), s = noise((x * .82 + y * .57) * .2 + 320, (y * .82 - x * .57) * 1.05 + 320), n = noise(x * .3 + 60, y * .3), v = s * .62 + n * .5, q = B.gp ? pattern(B.gp, x, y, n) : 0;
+  const B = landOf(id), R = ramp(id), s = noise((x * .82 + y * .57) * .2 + 320, (y * .82 - x * .57) * 1.05 + 320), n = noise(x * .3 + 60, y * .3), v = s * .62 + n * .5, q = B.gp ? pattern(B.gp, x, y, n) : 0;
   return q === 1 ? R[0] : q === 2 ? R[clamp(Math.floor(v * 4) + 5, 5, 8)] : R[clamp(Math.floor(v * (B.gp ? 5 : 9) - (B.gp ? 0 : .6)), 0, 8)];
 }
 function paintRegion(rx, ry) {

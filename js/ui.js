@@ -26,13 +26,13 @@ const UI = {
   },
   hush() { $('#dlg').hidden = true; },
 
-  /** Button list. items: {html, off}. Returns the chosen index, or -1 when cancelled. */
-  pick({ title = '', items, cls = '', cancel = true, cols = 1, start = 0, note, foot = '' }) {
+  /** Button list. items: {html, off}. tapTwice: the first tap only looks, the second chooses. Returns the chosen index, or -1 when cancelled. */
+  pick({ title = '', items, cls = '', cancel = true, cols = 1, start = 0, note, foot = '', tapTwice = false }) {
     return new Promise(done => {
       const box = el('div', 'panel ' + cls), list = el('div', 'list'); let sel = clamp(start, 0, items.length - 1);
       if (title || cancel) { const head = el('header', '', `<h2>${title}</h2>`); if (cancel) { const x = el('button', 'x', 'Back'); x.onclick = () => close(-1); head.append(x); } box.append(head); }
       list.style.setProperty('--cols', cols);
-      const btns = items.map((it, i) => { const b = el('button', 'item ' + (it.cls || ''), it.html); if (it.off) b.setAttribute('aria-disabled', 'true'); if (it.style) b.style.cssText = it.style; b.onclick = () => { focus(i); choose(); }; b.onpointerenter = e => e.pointerType === 'mouse' && focus(i, true); list.append(b); return b; });
+      const btns = items.map((it, i) => { const b = el('button', 'item ' + (it.cls || ''), it.html); if (it.off) b.setAttribute('aria-disabled', 'true'); if (it.style) b.style.cssText = it.style; b.onclick = () => { const was = sel === i; focus(i); if (was || !tapTwice) choose(); else Sound.fx('move'); }; b.onpointerenter = e => e.pointerType === 'mouse' && focus(i, true); list.append(b); return b; });
       box.append(list); const tip = el('p', 'note'); if (note) box.append(tip); if (foot) box.append(el('div', 'foot', foot));
       const focus = (i, soft) => { btns[sel]?.classList.remove('on'); sel = i; btns[i]?.classList.add('on'); if (!soft) btns[i]?.scrollIntoView({ block: 'nearest' }); if (note) tip.innerHTML = note(i); };
       const choose = () => { if (!items.length) return; if (items[sel].off) { Sound.fx('no'); return; } Sound.fx('ok'); close(sel); };

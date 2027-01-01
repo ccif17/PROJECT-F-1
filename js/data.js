@@ -138,11 +138,15 @@ const WORLD = [
 const HOME = Object.fromEntries(Object.entries(BIOMES).filter(([, b]) => b.sp).map(([k, b]) => [b.sp, k]));
 
 // ---------- Playable characters: one for each corner of the map ----------
-const HEROES = { // portraits come from the drawings in art/heroes; walking sprites from heroSheet() in art.js
-  frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'south-west', d: 'Wanderer and lute player from the mushroom village.' },
-  laszlo: { n: 'Laszlo', role: 'Dwarf merchant', home: 'bazaar', at: 'south-east', d: 'Has one of everything, and a price for each.' },
-  taimal: { n: 'Taimal', role: 'Dark elf', home: 'observatory', at: 'north-west', d: 'Says little. The staff does the watching.' },
-  smerz: { n: 'Smerz', role: 'Old goblin', home: 'rustworks', at: 'north-east', d: 'Master distiller. The laugh arrives before the goblin does.' },
+const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, what it does]
+  frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'south-west', d: 'Wanderer and lute player from the mushroom village.',
+    p: ['Hearty Tune', 'The creature leading your party has 20 extra health.'] },
+  laszlo: { n: 'Laszlo', role: 'Dwarf merchant', home: 'bazaar', at: 'south-east', d: 'Has one of everything, and a price for each.',
+    p: ['Haggler', 'Everything at the market costs 20% less.'] },
+  taimal: { n: 'Taimal', role: 'Dark elf', home: 'observatory', at: 'north-west', d: 'Says little. The staff does the watching.',
+    p: ['Shadow Step', 'Running from a wild creature always works.'] },
+  smerz: { n: 'Smerz', role: 'Old goblin', home: 'rustworks', at: 'north-east', d: 'Master distiller. The laugh arrives before the goblin does.',
+    p: ['Lucky Find', 'Rewards are luckier: double buttons, bonus items, fuller parcels.'] },
 };
 
 const ITEMS = {
@@ -163,7 +167,13 @@ const TRAINERS = [
 ];
 
 // ---------- Stats ----------
-const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100) + m.lv + 12;
+const playing = k => Game.save.hero === k;
+const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100) + m.lv + 12 + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
+/** Change the party order; everyone keeps the damage they had, even if their maximum changes. */
+const reorder = fn => { const all = [...Game.save.party, ...Game.save.box], hurt = all.map(m => maxHp(m) - m.hp); fn(); all.forEach((m, i) => { m.hp = m.hp > 0 ? Math.max(1, maxHp(m) - hurt[i]) : 0; }); };
+const priceOf = k => Math.ceil(ITEMS[k].cost * (playing('laszlo') ? .8 : 1));
+/** Smerz's luck: may double the buttons and turn up an item. */
+const lucky = g => playing('smerz') ? { g: Math.random() < .4 ? g * 2 : g, item: Math.random() < .3 ? pickOf(['bell', 'bell', 'tonic', 'tonic', 'tea', 'feast']) : '' } : { g, item: '' };
 const stat = (m, i) => Math.floor(DEX[m.sp].st[i] * 2 * m.lv / 100) + 5;
 const xpNeed = lv => 20 * lv;
 const movesOf = m => DEX[m.sp].m.filter((_, i) => m.lv >= LEARN[i]);

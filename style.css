@@ -57,8 +57,12 @@ em { font-style: normal; font-size: max(.8em, 14px); } .good { color: #4f7328; }
 .panel.choice { inset: auto 2% calc(2% + 5.2em) auto; width: 9.5em; }
 .panel.cmd { inset: auto 1.2% 2% auto; width: 14.5em; height: 4.9em; padding: .3em .5em; justify-content: center; } .cmd .item { font-size: 1.1em; padding-block: .1em .2em; }
 .panel.moves { inset: auto 1.2% 2%; width: auto; } .moves header { position: absolute; right: -.18em; bottom: calc(100% + .1em); } .moves .note { min-height: 0; }
-.heroes .item, .dex .item { flex-direction: column; justify-content: flex-start; gap: .15em; text-align: center; }
-.panel.heroes { inset: auto 0 2.5%; margin: auto; width: min(32em, 96%); } .face.hero { width: 3em; height: 3.2em; } .heroes .item { padding-block: .1em .2em; } .heroes .note { min-height: 2.6em; } .heroes small { font-size: max(.8em, 12px); line-height: 1; }
+.dex .item { flex-direction: column; justify-content: flex-start; gap: .15em; text-align: center; }
+/* character select: the figures on the canvas are the buttons */
+.panel.exiles { inset: 0; width: auto; max-height: none; padding: 2.5% 2.5% 2%; background: none; border: 0; box-shadow: none; gap: 0; }
+.exiles h2 { color: var(--cream); font-size: 1.5em; text-shadow: 0 .1em var(--ink); } .exiles .list { flex: 1; gap: 0; overflow: hidden; grid-auto-rows: 100%; }
+.exiles .item, .exiles .item.on { align-items: flex-end; justify-content: center; padding: 0 0 .1em; background: none; border: 0; } .exiles .item strong { color: var(--cream); background: var(--ink); padding: 0 .5em .1em; opacity: .75; } .exiles .item.on strong { opacity: 0; }
+.exiles .note { min-height: 7.2em; display: grid; grid-template-columns: 1.15fr 1fr; gap: .15em 1em; align-items: center; padding: .5em .9em .6em; border: .18em solid var(--ink); box-shadow: inset 0 0 0 .12em #8a6a48; background: #1d1626; } .exiles .nm { font-size: 1.55em; color: #f6cf5b; } .exiles .note .row { justify-content: flex-start; align-items: baseline; gap: .6em; } .exiles .pas b { display: block; color: #f6cf5b; } .exiles .note > .small { gap: .5em; align-items: center; } .exiles .face { width: 2.4em; height: 2.4em; }
 #frame:has(.cmd) #dlg p { max-width: calc(100% - 13em); }
 .dex .item { padding-inline: .1em; } .dex .item strong { font-size: max(.82em, 13px); letter-spacing: 0; } .dex .face { width: 3.4em; height: 3.4em; } .dex .got strong { color: #4f7328; }
 .map .list { gap: 0; border: .18em solid var(--ink); }
@@ -98,5 +102,5 @@ em { font-style: normal; font-size: max(.8em, 14px); } .good { color: #4f7328; }
 @media (pointer: coarse) and (orientation: landscape) {
   #stage { margin: 14px 176px 14px 176px; } #pad { position: fixed; inset: auto 0 0; padding: 0 12px 18px; pointer-events: none; } #pad > * { pointer-events: auto; } #ab { flex-direction: column-reverse; gap: 6px; } #btnA, #btnB { margin: 0; } #btnA { order: 1; margin-left: 46px; } #btnB { order: 0; margin-right: 46px; }
 }
-@media (max-width: 560px) { #frame { box-shadow: 0 0 0 3px var(--ink), 0 0 0 8px var(--cream), 0 0 0 11px var(--ink); } #stage { margin-top: 14px; } .moves .item { padding: .2em .35em; } .moves .row.small span:last-child { display: none; } .mlist { grid-template-columns: 1fr; } .panel.cmd { width: 11.5em; } #frame:has(.cmd) #dlg p { max-width: calc(100% - 11em); } .map .nm { font-size: 12px; } }
+@media (max-width: 560px) { .exiles .note { grid-template-columns: 1fr; } .exiles h2 { font-size: 1.2em; } #frame { box-shadow: 0 0 0 3px var(--ink), 0 0 0 8px var(--cream), 0 0 0 11px var(--ink); } #stage { margin-top: 14px; } .moves .item { padding: .2em .35em; } .moves .row.small span:last-child { display: none; } .mlist { grid-template-columns: 1fr; } .panel.cmd { width: 11.5em; } #frame:has(.cmd) #dlg p { max-width: calc(100% - 11em); } .map .nm { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { #dlg i, .toast { animation: none; } }

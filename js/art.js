@@ -240,8 +240,6 @@ function heroSheet(k) {
   const f = (dir, s) => art(36, 46, p => HERO_ART[k](p, dir, s === 1 ? 2 : 0, s === 2 ? 2 : 0, s ? 1 : 0)), out = {}; for (const d of ['down', 'up', 'left']) out[d] = [f(d, 0), f(d, 1), f(d, 2)];
   out.right = out.left.map(c => { const r = canvas(36, 46), x = r.getContext('2d'); x.translate(36, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return r; }); return out;
 }
-const FACES = {}; // hero portraits
-const loadFaces = () => Promise.all(Object.keys(HERO_DATA).map(k => { const i = FACES[k] = new Image(); i.src = HERO_DATA[k]; return i.decode(); }));
 const PLAYER = { skin: '#f3cfa4', hair: '#7a4a34', coat: '#bd4453', coatD: '#98343f', pants: '#4d5a7c', hat: '#3f8aa3', hatD: '#2f6b80', scarf: '#f6cf5b', pack: '#b07d52', feather: '#fff6df' };
 
 // ---------- Tall grass ----------

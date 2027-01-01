@@ -504,3 +504,9 @@ def _(m, v):
     for s in (-1, 1): m.box(s * .54, 0, .75, .16, 1.0, 1.5, 'stone', '#e8d8bc', '#a8947c', bevel=.02)
     stonehouse(m, 1.9, 1.0, 1.1, ('#fff4e0', '#e0c4a0'), ('#4f8cd0', '#34588c'), 3, 0, -.65, 1.65); m.lathe([(.02, .6), (.1, .3), (.14, 0)], 'gold', '#ffe08a', '#c08a3c', x=0, y=3.9, z=-.65, seg=8)
     for s in (-1, 1): stonehouse(m, .8, .6, .7, ('#f0a070', '#c06850'), ('#58b080', '#2c6c58'), 1, s * 1.4, -.1, .55); flags(m, (0, 4.3, -.6), (s * 1.95, .9, 1.2), 14, .3, .2)
+
+@model('bonfire')
+def _(m, v):
+    for i in range(9): a = i * TAU / 9; m.blob(math.sin(a) * .5, .07, math.cos(a) * .5, .15, .12, .13, 'stone', '#a8a0a8', '#6c6674', sub=1)
+    for i in range(6): a = i * TAU / 6 + .3; m.tube([(math.sin(a) * .42, .05, math.cos(a) * .42), (math.sin(a) * .03, .5, math.cos(a) * .03)], [.075, .05], 'bark', '#8c5c44', '#ff7a30', seg=6, glow=.35)
+    m.blob(0, .08, 0, .3, .1, .3, 'lava', '#ffb040', '#e05020', sub=2, glow=.9)

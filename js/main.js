@@ -40,7 +40,7 @@ function movePlayer(dt) {
 let sinceWild = 0;
 function arrived() {
   Game.enter(); const S = Game.save, p = pickups.find(q => q.x === pl.x && q.y === pl.y && !S.got[q.key]);
-  if (p) { S.got[p.key] = 1; S.bag[p.item] += p.n; Sound.fx('item'); Game.run(() => UI.say(`You found ${p.n > 1 ? p.n + ' ' : 'a '}${ITEMS[p.item].n}${p.n > 1 ? 's' : ''}!`)); return; }
+  if (p) { const n = p.n + (playing('smerz') && Math.random() < .5 ? 1 : 0); S.got[p.key] = 1; S.bag[p.item] += n; Sound.fx('item'); Game.run(() => UI.say(`You found ${n > 1 ? n + ' ' : 'a '}${ITEMS[p.item].n}${n > 1 ? 's' : ''}!${n > p.n ? ' One more than it should hold. Lucky!' : ''}`)); return; }
   stockRoamers(pl); const t = npcs.find(n => n.trainer && !S.beaten[n.key] && sees(n)); if (t) { Game.run(challenge, t); return; }
   if (kind[at(pl.x, pl.y)] === GRASS && ++sinceWild > 4 && Math.random() < .13) { sinceWild = 0; Game.run(wildBout, null); }
 }
@@ -81,13 +81,13 @@ const TALK = {
   },
   async shop(n) {
     const S = Game.save, name = n.name; await UI.say('Buttons for bits and bobs! What do you need?', { name }); let at0 = 0;
-    for (;;) { const ks = Object.keys(ITEMS), i = await UI.pick({ title: `The Button Counter <span class="coin">${S.money} buttons</span>`, start: at0, items: ks.map(k => ({ html: `<span class="grow"><strong>${ITEMS[k].n}</strong><span class="small">You have ${S.bag[k]}</span></span><b>${ITEMS[k].cost}</b>`, off: S.money < ITEMS[k].cost })), note: i => ITEMS[ks[i]].d }); if (i < 0) break; at0 = i; S.money -= ITEMS[ks[i]].cost; S.bag[ks[i]]++; Sound.fx('item'); }
+    for (;;) { const ks = Object.keys(ITEMS), i = await UI.pick({ title: `The Button Counter <span class="coin">${S.money} buttons</span>`, start: at0, items: ks.map(k => ({ html: `<span class="grow"><strong>${ITEMS[k].n}</strong><span class="small">You have ${S.bag[k]}</span></span><b>${priceOf(k) < ITEMS[k].cost ? `<s>${ITEMS[k].cost}</s> ` : ''}${priceOf(k)}</b>`, off: S.money < priceOf(k) })), note: i => ITEMS[ks[i]].d }); if (i < 0) break; at0 = i; S.money -= priceOf(ks[i]); S.bag[ks[i]]++; Sound.fx('item'); }
     await UI.say('Mind how you go!', { name });
   },
   async lodge(n) {
     const S = Game.save, name = n.name; if (!S.box.length) return UI.say('When your party is full, new friends wait here with me. Nobody is waiting yet.', { name });
     await UI.say('Who would like to come out and play?', { name });
-    for (;;) { const i = await UI.pick({ title: 'At the Lodge', items: S.box.map(m => ({ html: monRow(m) })), cls: 'full', cols: partyCols() }); if (i < 0) break; if (S.party.length < 6) { S.party.push(...S.box.splice(i, 1)); if (!S.box.length) break; continue; } const j = await pickMon('Swap with whom?', () => true, true); if (j >= 0) [S.box[i], S.party[j]] = [S.party[j], S.box[i]]; }
+    for (;;) { const i = await UI.pick({ title: 'At the Lodge', items: S.box.map(m => ({ html: monRow(m) })), cls: 'full', cols: partyCols() }); if (i < 0) break; if (S.party.length < 6) { S.party.push(...S.box.splice(i, 1)); if (!S.box.length) break; continue; } const j = await pickMon('Swap with whom?', () => true, true); if (j >= 0) reorder(() => { [S.box[i], S.party[j]] = [S.party[j], S.box[i]]; }); }
   },
   async kid(n) { const S = Game.save; await UI.say(S.champ ? 'You are on the big poster now! I drew the hat wrong, sorry.' : pickOf(['Strong types have a circle! Leaf beats Tide, Tide beats Ember, Ember beats Leaf. The rest is in your menu.', 'Hold B or Shift to run. I run everywhere. I have run into everything.', 'Lanterns in each land make everyone better, and you can travel between them from the map!']), { name: n.name }); },
   async champ(n) {
@@ -114,16 +114,29 @@ async function petPal() { const m = Game.save.party.find(m => m.hp > 0); pal.hop
 
 // ---------- Opening and ending ----------
 const dress = () => { FOLK.player = FOLK['hero_' + Game.save.hero] || FOLK.classic; };
-/** Character select. The stage behind the cards shows the focused character at home. Resolves to a HEROES key, or null for back. */
+/** Character select: all four stand round a fire at night, and the one in focus steps into the light. Resolves to a HEROES key, or null for back. */
 async function chooseHero() {
   const ks = Object.keys(HEROES); let s = 0; $('#title').hidden = true;
   for (;;) {
-    const i = await UI.pick({ title: 'Who are you?', cols: 4, cls: 'heroes', start: s, items: ks.map(k => ({ html: `<span class="face hero"><img src="${FOLK['hero_' + k].down[0].toDataURL()}" alt="" draggable="false"></span><strong>${HEROES[k].n}</strong><small>${HEROES[k].role}</small>` })), note: i => { const h = HEROES[ks[i]], B = BIOMES[h.home]; Game.preview = ks[i]; return `${h.d} Starts in <strong>${B.n}</strong>, in the ${h.at}, with ${DEX[B.sp].n} ${chip(DEX[B.sp].t)}`; } });
+    const i = await UI.pick({ title: 'Choose your character', cols: 4, cls: 'exiles', start: s, tapTwice: true, items: ks.map(k => ({ html: `<strong>${HEROES[k].n}</strong>` })), note: i => { const h = HEROES[ks[i]], B = BIOMES[h.home]; Game.preview = ks[i]; return `<span class="row"><b class="nm">${h.n}</b><span>${h.role}</span></span><span>${h.d}</span><span class="pas"><b>${h.p[0]}</b> ${h.p[1]}</span><span class="small">${face(B.sp)}<span>${B.n}, ${h.at}<br>with ${DEX[B.sp].n} ${chip(DEX[B.sp].t)}</span></span>`; } });
     if (i < 0) { Game.preview = ''; $('#title').hidden = false; return null; } s = i; if (await UI.ask(`Set out as ${HEROES[ks[i]].n}?`, 'Set out', 'Go back')) return ks[i];
   }
 }
+const step = {}; // how far each character has come forward, 0 to 1
+function drawExiles(x, W, H, t, dt) {
+  const ks = Object.keys(HEROES), ui = $('.exiles .note'), floor = ui ? Math.round((ui.getBoundingClientRect().top - $('#frame').getBoundingClientRect().top) / Game.unit) : Math.round(H * .68), hz = Math.round(floor * .42);
+  drawArena(x, W, H, 'select', hz, t); const fire = R3.ok && !R3.lost() ? R3.project(0, .25, -6.4) : { x: W / 2, y: floor * .74 }, fy = Math.round(fire.y), lights = [[fire.x, fy - 8, 150 + Math.sin(t * 9) * 5, '#ffb060', 1]];
+  for (const k of ks) step[k] = clamp((step[k] || 0) + (k === Game.preview ? dt : -dt) * 5, 0, 1);
+  const flame = () => { for (let i = 0; i < 16; i++) { const q = (t * 1.1 + i * .137) % 1; mote(x, q > .72 ? 'ash' : 'flame', fire.x + Math.sin(i * 2.4 + t * 2) * 13 * (1 - q), fy - 2 - q * 40, t + i, q < .4 ? 3 : 2); } };
+  flame();
+  for (const k of [...ks].sort((a, b) => step[a] - step[b])) {
+    const i = ks.indexOf(k), e = step[k], im = FOLK['hero_' + k][e < .98 && e > .02 ? 'down' : 'down'][e < .98 && e > .02 ? 1 + (t * 9 & 1) : 0], sc = 2 + e, X = Math.round(W * (.125 + i * .25) + (W / 2 - W * (.125 + i * .25)) * .1), y = Math.round(floor - 20 + e * 13), w = im.width * sc, h = im.height * sc + Math.sin(t * 2.4 + i * 1.7) * .8;
+    shadow(x, X, y - 2, 17 + e * 9); x.drawImage(im, Math.round(X - w / 2), Math.round(y - h), Math.round(w), Math.round(h)); if (e > .02) lights.push([X, y - h * .5, 96 * e + 20, '#fff0dc']);
+  }
+  nightfall(x, W, H, 1, lights, t); drawMotes(x, W, H, 'ash', t, dt);
+}
 function beginAs(k) {
-  const h = HEROES[k], sp = BIOMES[h.home].sp, S = Game.save = { ...blank(), started: true, hero: k, first: sp, rest: h.home, map: 2 }; S.camps.hub = S.camps[h.home] = 1; S.seen[sp] = S.caught[sp] = 1; S.party.push(newMon(sp, 5));
+  const h = HEROES[k], sp = BIOMES[h.home].sp, S = Game.save = { ...blank(), started: true, hero: k, first: sp, rest: h.home, map: 2 }; S.camps.hub = S.camps[h.home] = 1; S.seen[sp] = S.caught[sp] = 1; S.party.push(newMon(sp, 5)); healAll();
   dress(); const [x, y] = centre(h.home); Game.place(x - 1, y + 1, 'down'); Game.store();
 }
 async function intro() {
@@ -149,14 +162,14 @@ async function mainMenu() {
   Sound.fx('ok'); let at0 = 0;
   for (;;) {
     const opts = [['Party', partyMenu], ['Bag', bagMenu], ['Field Guide', guideMenu], ['Map', mapMenu], ['Types', typeMenu], [Game.muted ? 'Sound: off' : 'Sound: on', () => Game.toggleSound()], ['Save and close', null]];
-    const i = await UI.pick({ title: 'Menu', cls: 'side', start: at0, items: opts.map(o => ({ html: o[0] })), foot: `${sigils()} / 14 sigils<br>${Object.keys(Game.save.caught).length} / 14 friends` }); if (i < 0) return; if (!opts[i][1]) { Game.store(); UI.toast('Saved'); return; } at0 = i; if (await opts[i][1]() === 'leave') return;
+    const i = await UI.pick({ title: 'Menu', cls: 'side', start: at0, items: opts.map(o => ({ html: o[0] })), foot: `${sigils()} / 14 sigils<br>${Object.keys(Game.save.caught).length} / 14 friends${HEROES[Game.save.hero] ? `<br><strong>${HEROES[Game.save.hero].p[0]}</strong><br>${HEROES[Game.save.hero].p[1]}` : ''}` }); if (i < 0) return; if (!opts[i][1]) { Game.store(); UI.toast('Saved'); return; } at0 = i; if (await opts[i][1]() === 'leave') return;
   }
 }
 async function partyMenu() {
   const P = Game.save.party; if (!P.length) return; let s = 0;
   for (;;) {
     const i = await UI.pick({ title: 'Party', cols: partyCols(), cls: 'full', start: s, items: P.map(m => ({ html: monRow(m) })) }); if (i < 0) return; s = i; const m = P[i], D = DEX[m.sp];
-    const j = await UI.pick({ title: `${D.n} <span class="coin">Lv ${m.lv}</span>`, cls: 'full detail', cols: 2, items: [{ html: 'Lead the party', off: i === 0 }, { html: 'Close' }], foot: `<div class="sheet">${face(m.sp, 'big')}<div>${chip(D.t)}<p>${D.d}</p><p class="stats">Health <b>${m.hp}/${maxHp(m)}</b> Might <b>${stat(m, 1)}</b> Guard <b>${stat(m, 2)}</b> Speed <b>${stat(m, 3)}</b> Next level <b>${xpNeed(m.lv) - m.xp}</b></p></div></div><div class="mlist">${D.m.map((id, k) => m.lv >= LEARN[k] ? `<div>${moveRow(id)}<small>${MOVES[id][5]}</small></div>` : `<div class="dim">New move at level ${LEARN[k]}</div>`).join('')}</div>` }); if (j === 0) { P.unshift(...P.splice(i, 1)); s = 0; }
+    const j = await UI.pick({ title: `${D.n} <span class="coin">Lv ${m.lv}</span>`, cls: 'full detail', cols: 2, items: [{ html: 'Lead the party', off: i === 0 }, { html: 'Close' }], foot: `<div class="sheet">${face(m.sp, 'big')}<div>${chip(D.t)}<p>${D.d}</p><p class="stats">Health <b>${m.hp}/${maxHp(m)}</b> Might <b>${stat(m, 1)}</b> Guard <b>${stat(m, 2)}</b> Speed <b>${stat(m, 3)}</b> Next level <b>${xpNeed(m.lv) - m.xp}</b></p></div></div><div class="mlist">${D.m.map((id, k) => m.lv >= LEARN[k] ? `<div>${moveRow(id)}<small>${MOVES[id][5]}</small></div>` : `<div class="dim">New move at level ${LEARN[k]}</div>`).join('')}</div>` }); if (j === 0) { reorder(() => P.unshift(...P.splice(i, 1))); s = 0; }
   }
 }
 async function bagMenu() { for (;;) { const k = await pickItem(false); if (!k) return; await applyItem(k); } }
@@ -186,12 +199,9 @@ async function title(saved) {
 }
 const TITLE_ROW = ['umbrasol', 'bowlerfin', 'regalion', 'shagroot', 'clawnival', 'grumbeard', 'baristowl', 'bloomonitor', 'tinwick', 'bubbird', 'tomewing', 'quereel'];
 function drawTitle(x, W, H, t, dt) {
-  const ids = WORLD.flat().filter(k => k !== 'hub'), h = HEROES[Game.preview], id = h ? h.home : ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * (h ? .24 : .42)), t);
+  if (Game.preview) { document.body.style.setProperty('--land', '#2c2c44'); document.body.style.setProperty('--land2', '#26263c'); return drawExiles(x, W, H, t, dt); }
+  const ids = WORLD.flat().filter(k => k !== 'hub'), id = ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * .42), t);
   document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]);
-  if (h) { // the focused character: portrait rising from behind the cards, then the walking sprite and companion
-    const box = $('.heroes'), y = box ? Math.round(box.offsetTop / Game.unit) : Math.round(H * .58), im = FOLK['hero_' + Game.preview].down[[0, 1, 0, 2][(t * 5 | 0) % 4]], sp = BIOMES[id].sp, D = DEX[sp], F = FACES[Game.preview], hx = Math.round(W * .55), cx = Math.round(W * .79);
-    shadow(x, hx, y - 7, 20); x.drawImage(im, hx - im.width, y - 5 - im.height * 2, im.width * 2, im.height * 2); shadow(x, cx, y - 7, 30); drawCreature(x, sp, cx, y - 5 - (D.fly ? 10 + Math.sin(t * 2.5) * 4 : 0), false, 2); drawMotes(x, W, H, BIOMES[id].fx, t, dt); x.drawImage(F, Math.round(W * .24 - F.width / 2), y - Math.min(F.height - 4, y - 6)); return;
-  }
   const gap = 84, span = gap * TITLE_ROW.length, y = Math.round(H * .76); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 70, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); if (X > W + 60) return; shadow(x, X, y, SPR[k].width * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left); });
   drawMotes(x, W, H, BIOMES[id].fx, t, dt);
 }
@@ -212,7 +222,7 @@ function frame(now) {
 }
 async function boot(data) {
   try { Game.muted = !!localStorage.getItem(KEY + '-mute'); Sound.mute(Game.muted); } catch {}
-  await Promise.all([loadSprites(), loadFaces(), ATLAS_IMG.decode().catch(() => {}), R3.ok && R3.load(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
+  await Promise.all([loadSprites(), ATLAS_IMG.decode().catch(() => {}), R3.ok && R3.load(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
   const saved0 = Game.load(), first = [[2, 1], saved0 && [Math.floor(saved0.x / RW), Math.floor(saved0.y / RH)], [1, 1], [3, 1], [2, 0], [2, 2]].filter(Boolean);
   for (let i = 0; i < first.length; i++) { groundOf(...first[i]); $('#loading i').style.width = (i + 1) / first.length * 100 + '%'; await new Promise(r => setTimeout(r)); }
   const rest = WORLD.flatMap((r, y) => r.map((_, x) => [x, y])).sort((a, b) => (b[0] % 4 === 0 && b[1] !== 1) - (a[0] % 4 === 0 && a[1] !== 1)), more = () => { const q = rest.shift(); if (!q) return; groundOf(...q); setTimeout(more, 120); }; setTimeout(more, 400); // paint the far lands, starting corners first, while the title shows
