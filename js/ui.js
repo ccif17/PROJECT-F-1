@@ -8,7 +8,7 @@ const handlers = []; // top of stack receives up/down/left/right/a/b
 const held = {};
 const UI = {
   busy: () => handlers.length > 0,
-  press(k) { Sound.start(); const h = handlers[handlers.length - 1]; if (h) h(k); else Game.press(k); },
+  press(k) { Sound.start(); const h = handlers[handlers.length - 1]; if (h) h(k); },
   push(h) { handlers.push(h); return () => { const i = handlers.indexOf(h); if (i >= 0) handlers.splice(i, 1); }; },
 
   /** Typewriter line. keep: leave the box up afterwards. auto: no key needed. */
@@ -49,24 +49,26 @@ const UI = {
   toast(html) { const t = el('div', 'toast', html); document.querySelectorAll('.toast').forEach(e => e.remove()); $('#ui').append(t); setTimeout(() => t.remove(), 2600); },
 };
 
-const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'a', Enter: 'a', Space: 'a', KeyX: 'b', Escape: 'b', Backspace: 'b', ShiftLeft: 'run', ShiftRight: 'run', KeyM: 'mute' };
-addEventListener('keydown', e => { const k = KEYS[e.code]; if (!k || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (k === 'mute') { if (!e.repeat) Game.toggleSound(); return; } const fresh = !held[k]; held[k] = true; if (k !== 'run' && (fresh || (k !== 'a' && k !== 'b' && UI.busy()))) UI.press(k); });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) held[k] = false; });
+const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'a', KeyE: 'a', Enter: 'a', Space: 'a', KeyX: 'b', Escape: 'b', Backspace: 'b' }; // inside menus and dialogue
+const ACTS = { KeyE: 'act', KeyZ: 'act', Enter: 'act', Space: 'roll', KeyF: 'bell', KeyQ: 'all', KeyR: 'tonic', KeyC: 'aim', Tab: 'aim', KeyX: 'menu', Escape: 'menu', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', KeyI: 'pack', KeyN: 'map' }; // out in the world
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') { if (!e.repeat) Game.toggleSound(); return; } if (e.code.startsWith('Shift')) { held.run = true; return; } const k = KEYS[e.code]; if (!k && !ACTS[e.code]) return; e.preventDefault();
+  const fresh = !held[k || e.code]; held[k || e.code] = true; if (UI.busy()) { if (k && (fresh || (k !== 'a' && k !== 'b'))) UI.press(k); } else if (fresh && ACTS[e.code]) { Sound.start(); Game.act(ACTS[e.code]); }
+});
+addEventListener('keyup', e => { if (e.code.startsWith('Shift')) held.run = false; held[KEYS[e.code] || e.code] = false; });
 addEventListener('blur', () => { for (const k in held) held[k] = false; });
+const joy = { x: 0, z: 0 };
 function bindPad() {
-  const pad = $('#dpad'), set = e => {
-    const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, k = Math.hypot(x, y) < 10 ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
-    for (const d in DIRS) { if (d === k && !held[d]) { held[d] = true; UI.press(d); } else if (d !== k) held[d] = false; } pad.dataset.d = k || '';
-  };
-  const off = () => { for (const d in DIRS) held[d] = false; pad.dataset.d = ''; };
-  pad.onpointerdown = e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); set(e); }; pad.onpointermove = e => pad.hasPointerCapture(e.pointerId) && set(e); pad.onpointerup = pad.onpointercancel = off;
-  for (const [id, k] of [['#btnA', 'a'], ['#btnB', 'b']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held[k] = true; if (k === 'b') held.run = true; UI.press(k); }; b.onpointerup = b.onpointercancel = () => { held[k] = false; if (k === 'b') held.run = false; }; }
+  const pad = $('#stick'), nub = $('#stick i'); let last = null;
+  const set = e => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } nub.style.transform = `translate(${x * R * .5}px,${y * R * .5}px)`; const k = d < .35 ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'; if (UI.busy()) { joy.x = joy.z = 0; if (k && k !== last) UI.press(k); } else { joy.x = d < .2 ? 0 : x; joy.z = d < .2 ? 0 : y; } last = k; };
+  const off = () => { joy.x = joy.z = 0; last = null; nub.style.transform = ''; };
+  pad.onpointerdown = e => { e.preventDefault(); Sound.start(); pad.setPointerCapture(e.pointerId); set(e); }; pad.onpointermove = e => pad.hasPointerCapture(e.pointerId) && set(e); pad.onpointerup = pad.onpointercancel = off;
+  for (const [id, k, act] of [['#btnA', 'a', 'main'], ['#btnB', 'b', 'bell']]) $(id).onpointerdown = e => { e.preventDefault(); Sound.start(); if (UI.busy()) UI.press(k); else Game.act(act); };
 }
 
 // ---------- Shared bits of markup ----------
 const chip = t => `<span class="chip" style="--c:${TYPES[t].c}">${t}</span>`;
 const bar = m => { const f = m.hp / maxHp(m); return `<span class="bar"><i class="${f > .5 ? '' : f > .2 ? 'mid' : 'low'}" style="width:${f * 100}%"></i></span>`; };
 const face = (sp, cls = '') => `<span class="face ${cls}"><img src="${SPRITE_DATA[sp]}" alt="" draggable="false"></span>`;
-const ST = { scorch: 'Scorched', daze: 'Dazed' };
-const monRow = m => `${face(m.sp, m.hp ? '' : 'out')}<span class="grow"><span class="row"><strong>${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp ? m.hp + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${ST[m.st] || ''}</span></span></span>`;
-const moveRow = (id, foe) => { const [n, t, p] = MOVES[id], e = foe && p ? effect(t, DEX[foe.sp].t) : 1; return `<span class="grow"><strong>${n}</strong><span class="row small">${chip(t)}<span>${p ? 'Power ' + p : 'Support'}</span></span></span>${e > 1 ? '<em class="good">Strong</em>' : e < 1 ? '<em class="bad">Weak</em>' : ''}`; };
+const monRow = m => `${face(m.sp, m.hp ? '' : 'out')}<span class="grow"><span class="row"><strong>${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp ? m.hp + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${Life.unitOf(m) ? 'Out with you' : ''}</span></span></span>`;
+const moveRow = id => { const [n, t, p] = MOVES[id]; return `<span class="grow"><strong>${n}</strong><span class="row small">${chip(t)}<span>${p ? 'Power ' + p : 'Support'}</span></span></span>`; };

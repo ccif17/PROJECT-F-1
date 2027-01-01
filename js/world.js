@@ -37,7 +37,7 @@ function genRegion(id, rx, ry) {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { solid[at(ox + x + i, oy + y + j)] = 1; set(x + i, y + j, GROUND); if (t) things.set(at(ox + x + i, oy + y + j), t); }
     propRows[oy + y + h - 1].push({ img, x: (ox + x) * T + w * 12, y: (oy + y + h) * T - 1, X: ox + x + w / 2, Z: oy + y + h / 2, big: w }); res(x - 1, y - 2, w + 2, h + 4);
   };
-  const npc = o => { o.x += ox; o.y += oy; o.px = o.x * T; o.py = o.y * T; o.dir ||= 'down'; o.home = [o.x, o.y, o.dir]; o.region = id; npcs.push(o); reserve.add((o.y - oy) * RW + o.x - ox); };
+  const npc = o => { o.x += ox; o.y += oy; o.px = o.x * T; o.py = o.y * T; o.dir ||= 'down'; o.X = o.x + .5; o.Z = o.y + .5; o.home = [o.X, o.Z, o.dir]; o.region = id; npcs.push(o); reserve.add((o.y - oy) * RW + o.x - ox); };
 
   let wardenAt;
   if (hub) {
@@ -171,30 +171,7 @@ function paintRegion(rx, ry) {
 const SHADE = { blackpine: 19, blackoak: 21, andpeak: 19, terrace: 17, llama: 12, flagpole: 9, cairn: 11, still: 14, tree: 20, blossom: 19, oldtree: 23, mosspine: 19, nightpine: 19, snowpine: 19, coffeetree: 17, palm: 20, puff: 17, giantflower: 14, peak: 17, moonrock: 14, hedge: 15, rampart: 15, shelf: 15, stall: 17, spire: 13, spire2: 15, topiary: 11, scrap: 15, crates: 14, cafetable: 17, camp: 12, sacks: 14 };
 const groundOf = (rx, ry) => { const k = rx + ',' + ry; if (!ground[k]) { const g = ground[k] = paintRegion(rx, ry); if (R3.ok) { g.gl = R3.upload(g.c, g.mask, g.w, g.h); g.mask = null; } else for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (kind[at(rx * RW + x, ry * RH + y)] === GRASS) g.c.getContext('2d').drawImage(IMG['g_' + WORLD[ry][rx]][(x * 7 + y * 3) % 3], x * T, y * T - 6); } return ground[k]; };
 
-// ---------- Roaming creatures ----------
-let roamers = [];
-function stockRoamers(pl, force) {
-  const id = regionAt(pl.x, pl.y); roamers = roamers.filter(r => force ? false : Math.hypot(r.x - pl.x, r.y - pl.y) < 34);
-  const sp = BIOMES[id].sp; if (!sp) return;
-  const [rx, ry] = regionPos(id);
-  for (let t = 0; t < 60 && roamers.filter(r => r.region === id).length < 6; t++) {
-    const x = rx * RW + 2 + rnd(RW - 4), y = ry * RH + 2 + rnd(RH - 4), i = at(x, y);
-    if (!open[i] || kind[i] === PATH || Math.hypot(x - pl.x, y - pl.y) < (force ? 4 : 9) || blocked(x, y) || roamers.some(r => Math.hypot(r.x - x, r.y - y) < 4)) continue;
-    roamers.push({ sp, region: id, x, y, px: x * T, py: y * T, t: Math.random() * 3, ph: Math.random() * 6, flip: Math.random() < .5 });
-  }
-}
-function npcAt(x, y) { return npcs.find(n => n.x === x && n.y === y); }
-function roamerAt(x, y) { return roamers.find(r => r.x === x && r.y === y); }
-function blocked(x, y) { return !inside(x, y) || solid[at(x, y)] || !!npcAt(x, y) || !!roamerAt(x, y); }
-function updateRoamers(dt, pl) {
-  for (const r of roamers) {
-    const tx = r.x * T, ty = r.y * T, s = 34 * dt; r.ph += dt; r.moving = r.px !== tx || r.py !== ty;
-    if (r.moving) { r.px += clamp(tx - r.px, -s, s); r.py += clamp(ty - r.py, -s, s); continue; }
-    if ((r.t -= dt) > 0) continue; r.t = .8 + Math.random() * 3;
-    const [dx, dy] = pickOf(Object.values(DIRS)), X = r.x + dx, Y = r.y + dy;
-    if (!blocked(X, Y) && open[at(X, Y)] && kind[at(X, Y)] !== PATH && regionAt(X, Y) === r.region && !(pl.x === X && pl.y === Y) && !(pl.tx === X && pl.ty === Y)) { r.x = X; r.y = Y; if (dx) r.flip = dx > 0; }
-  }
-}
+const npcAt = (x, y) => npcs.find(n => n.x === x && n.y === y);
 
 // ---------- Drawing ----------
 const motes = Array.from({ length: 30 }, () => ({ x: Math.random() * 600, y: Math.random() * 400, s: .5 + Math.random(), p: Math.random() * 9 }));
@@ -225,36 +202,12 @@ function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is mi
   for (const p of pickups) if (!save.got[p.key]) { const o = { px: p.x * T, py: p.y * T }; if (vis(o)) list.push({ y: o.py + 18, f: () => { x.drawImage(IMG.parcel, o.px + 3 - camx, o.py + 3 - camy); if ((t + p.x) % 2 < .5) mote(x, 'star', o.px + 18 - camx, o.py + 4 - camy, t); } }); }
   const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 12 - im.width / 2 - camx, Math.round(o.py) + 23 - im.height - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
   const gait = [0, 1, 0, 2];
-  for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 8 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
-  for (const r of roamers) if (vis(r)) list.push({ y: r.py + 21, f: () => {
-    const D = DEX[r.sp], fl = D.fly || D.swim, cx = r.px + 12 - camx, hop = fl ? 7 + Math.sin(r.ph * 2.4) * 3 : r.moving ? Math.abs(Math.sin(r.ph * 9)) * 4 : 0;
-    if (!D.bust) shadow(x, cx, r.py + 20 - camy, SPR[r.sp].width * .32); drawCreature(x, r.sp, cx, r.py + 21 - camy - hop, r.flip);
-    if (D.bust) cover(r, r.sp === 'verdrake' ? 4 : 3); else if (!fl && kind[at(r.x, r.y)] === GRASS) cover(r, 2);
-  } });
-  if (pal.on) list.push({ y: pal.z * T + 2, f: () => { shadow(x, pal.x * T - camx, pal.z * T + 2 - camy, 12); drawCreature(x, pal.sp, pal.x * T - camx, pal.z * T + 4 - camy - pal.lift() * T, pal.flip, .8); } });
+  for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 7 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
+  for (const u of Life.units) if (!u.hidden) { const k = Life.card(u), X = k.x * T - camx, Z = k.z * T - camy; if (X > -80 && X < W + 80 && Z > -20 && Z < H + 90) list.push({ y: k.z * T, f: () => { if (!k.none) shadow(x, X, Z, k.r * T); drawCreature(x, u.m.sp, X, Z + 2 - k.lift * T, k.flip, k.s); } }); }
   list.push({ y: pl.py + 22.5, f: body(pl, 'player', pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0) });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   drawMotes(x, W, H, BIOMES[regionAt(pl.x, pl.y)].fx, t, dt, camx, camy);
 }
-
-// ---------- Companion: the first creature in your party walks at your side ----------
-const pal = {
-  on: false, sp: '', x: 0, z: 0, flip: false, ph: 0, go: false, hop: 0, heart: 0, side: 1, rest: 0,
-  lift() { const D = DEX[this.sp]; return (D.fly || D.swim ? .3 + Math.sin(this.ph * 2.4) * .1 : this.go ? Math.abs(Math.sin(this.ph * 10)) * .16 : 0) + Math.sin(clamp(this.hop, 0, 1) * Math.PI) * .5; },
-  spot(pl) { // beside you when you walk up or down, just behind when you walk left or right
-    const d = pl.face || 'down', ux = pl.px / T + .5, uz = pl.py / T + .62, [dx] = DIRS[d], ok = (x, z) => { const X = Math.floor(x), Y = Math.floor(z); return inside(X, Y) && !solid[at(X, Y)] && !npcAt(X, Y); };
-    const side = s => [ux + s * 1.3, uz - .08], opts = dx ? [[ux - dx * 1.35, uz - .12], [ux - dx * .9, uz - .8], [ux, uz - .9]] : [side(this.side), side(-this.side), [ux + this.side * .8, uz - .55], [ux, uz - .9]];
-    const i = opts.findIndex(o => ok(...o)); if (!dx && i === 1) this.side *= -1; return opts[i < 0 ? 0 : i];
-  },
-  snap(pl) { const m = Game.save.party.find(m => m.hp > 0); this.on = !!m; if (m) { this.sp = m.sp; [this.x, this.z] = this.spot(pl); } },
-  update(dt, pl) {
-    const m = Game.save.party.find(m => m.hp > 0); if (!m) { this.on = false; return; } if (!this.on || m.sp !== this.sp) { this.snap(pl); this.hop = 1; }
-    const [tx, tz] = this.spot(pl), dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz); this.ph += dt; this.hop = Math.max(0, this.hop - dt * 2.2); this.heart = Math.max(0, this.heart - dt);
-    if (d > 7) return this.snap(pl); this.go = d > (this.go ? .05 : .22);
-    if (this.go) { const s = Math.min(d, dt * clamp(d * 13, 2.6, 18)); this.x += dx / d * s; this.z += dz / d * s; this.rest = 0; if (Math.abs(dx) > .12) this.flip = dx > 0; else if (!DIRS[pl.face || 'down'][0]) this.flip = this.x < pl.px / T + .5; else this.flip = DIRS[pl.face][0] > 0; }
-    else if ((this.rest += dt) > 7) { this.rest = 0; this.hop = 1; this.flip = !this.flip; }
-  },
-};
 
 // ---------- Night: multiply the picture by a lightmap with soft pools of lamplight ----------
 const GLOW = { camp: [1, 3.6, '#ffdca0'], nightlamp: [1.3, 2.9, '#d8a8ff'], nightbloom: [.5, 1.5, '#8cb8f0'], crystal: [.6, 1.7, '#8cc0f0'], elfhouse: [.9, 2.5, '#c8a0f4'], elfhouse2: [.9, 2.5, '#a8a8fc'], elfhouse3: [.9, 2.5, '#d8a0e0'], m_nightpalace: [1.6, 5, '#c0a0f8'] };
@@ -286,11 +239,10 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   }
   for (const o of outer) if (sees3(o.x, o.z)) R3.put(VARIANT[o.n]?.[0] || o.n, o.x, R3.PH, o.z, o.s, tintFor(o.x, o.z));
   for (const p of pickups) if (!save.got[p.key] && sees3(p.x, p.y)) R3.put('parcel', p.x + .5, Math.abs(Math.sin(t * 2 + p.x)) * .06, p.y + .5);
-  const beasts = roamers.filter(r => sees3(r.px / T + .5, r.py / T + .5)), cards = [], skirt = (sp, X, Z, n) => { const id = HOME[sp], c = R3.c01(BIOMES[id].t[2]); for (let i = 0; i < n; i++) R3.put('grass', X + (i - (n - 1) / 2) * .82, 0, Z + .3, .95, c); };
-  for (const r of beasts) { const D = DEX[r.sp], fl = D.fly || D.swim; if (D.bust) skirt(r.sp, r.px / T + .5, r.py / T + .6, r.sp === 'verdrake' ? 4 : 2); cards.push(standing(SPR[r.sp], r.px, r.py, { flip: r.flip, lift: fl ? .35 + Math.sin(r.ph * 2.4) * .12 : r.moving ? Math.abs(Math.sin(r.ph * 9)) * .18 : 0, tilt: r.moving && !fl ? Math.sin(r.ph * 9) * .05 : 0, sy: 1 + (r.moving || fl ? 0 : Math.sin(r.ph * 3) * .015), r: SPR[r.sp].width / T * .32, none: D.bust })); }
-  if (pal.on && !Bout.on) { const D = DEX[pal.sp]; if (D.bust) skirt(pal.sp, pal.x, pal.z - .05, pal.sp === 'verdrake' ? 3 : 2); cards.push({ im: SPR[pal.sp], x: pal.x, z: pal.z, s: .8, flip: pal.flip, lift: pal.lift(), tilt: pal.go && !(D.fly || D.swim) ? Math.sin(pal.ph * 10) * .06 : 0, sy: 1 + (pal.go ? 0 : Math.sin(pal.ph * 3) * .02), r: SPR[pal.sp].width / T * .26, none: D.bust }); }
-  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 8 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
-  cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36 }));
+  const cards = [], beasts = []; for (const u of Life.units) if (!u.hidden && sees3(u.x, u.z, 3.5)) { beasts.push(u); cards.push(Life.card(u)); }
+  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
+  const hr = Life.hero; if (!(hr.calm < .55 && hr.inv > 0 && hr.roll <= 0 && (t * 18 | 0) % 3 === 0)) cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0, glow: hr.flash > 0 ? .7 : 0 }));
+  const sk = Game.shake > 0 ? Math.round(Math.sin(t * 80) * Game.shake) : 0; Game.shake = Math.max(0, Game.shake - dt * 20);
 
   R3.begin(Q, fog.c); R3.flush(t, fog, [ux, uz + .1, 1], { sails: -t * .7 }); R3.planes(t, fog);
   for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) {
@@ -300,17 +252,19 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
     R3.plane(3, sea ? [x0, z0, x1, z1 + 14] : R, R3.WET, { g, a: R3.c01(B.l[0]), b: R3.c01(B.l[1]), c: R3.c01(B.l[2]), wet: sea ? (RH + 14) / RH : 1 });
     const col = [...R3.c01(B.g[1]), 1], e = (...q) => R3.plane(5, q, R3.PH, { col }); if (!ry) e(x0 - (rx ? 0 : 20), -16, x1 + (rx < 4 ? 0 : 20), 0); if (ry === 2 && !sea) e(x0 - (rx ? 0 : 20), WH, x1 + (rx < 4 ? 0 : 20), WH + 14); if (!rx) e(-20, z0, 0, z1); if (rx === 4) e(WW, z0, WW + 20, z1);
   }
-  R3.blend(true); for (const o of cards) if (!o.none) R3.disc(o.x, o.z - .04, o.r, o.r * .5, o.lift ? .26 : .36);
+  R3.blend(true); for (const o of cards) if (!o.none) R3.disc(o.x, o.z - .04, o.r, o.r * .5, o.lift > .3 ? .24 : .36);
+  const F = Life.focus, aimed = Life.target(); for (const u of beasts) { if (u === F || u === aimed) { const q = u.r + .35 + Math.sin(t * 6) * .05; R3.disc(u.x, u.z + .08, q, q * .62, .8, u.weak ? [1, .85, .3] : [1, .45, .4], .02); R3.disc(u.x, u.z + .08, q - .12, (q - .12) * .6, .55, [.2, .12, .2], .025); } if (u.wind > 0 && u.warn) { const w = u.warn, k = 1 - u.wind / w.T, c = u.team === 'mine' ? [.5, .9, 1] : [1, .3, .25]; R3.disc(w.x, w.z, w.R, w.R * .8, .22, c, .02); R3.disc(w.x, w.z, w.R * k, w.R * .8 * k, .4, c, .025); } }
+  for (const q of Life.blasts) { const k = q.t / .35, c = R3.c01(TYPES[q.ty].c).map(v => v * .5 + .5); R3.disc(q.x, q.z, q.R * (.5 + k * .6), q.R * .8 * (.5 + k * .6), .7 * (1 - k), c, .04); }
   for (const p of propRows.slice(Math.max(0, Math.floor(zFar)), Math.ceil(zNear)).flat()) if (p.img === 'camp') for (const q of [1.9, 1.2]) R3.disc(p.X, p.Z + .1, q, q * .8, .16 + Math.sin(t * 5) * .03, [1, .86, .45]);
-  R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, 0, 0, W, H);
+  R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, sk, 0, W, H);
   const dusk = BIOMES[here].night ? 1 : 0; Game.dusk += clamp(dusk - Game.dusk, -dt * .8, dt * .8); if (dt > 0 && Game.fresh) { Game.dusk = dusk; Game.fresh = false; }
-  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); if (pal.on) glows.push([pal.x, .7, pal.z, 1.9, '#8c84a8']); for (const r of beasts) glows.push([r.px / T + .5, .8, r.py / T + .5, 1.7, '#7c74a0']); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
+  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); for (const u of beasts) glows.push([u.x, .8, u.z, u.team === 'mine' ? 1.9 : 1.6, u.D.t === 'Ember' ? '#ffb070' : '#8078a4']); for (const q of Life.shots) glows.push([q.x, q.y, q.z, 1.4, '#ffe0b0', 1]); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
 
-  const over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
+  const over = Game.over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
   for (const n of npcs) { const X = n.px / T + .5, Z = n.py / T + .6; if (!sees3(X, Z)) continue; if (n.alert > 0) over(X, 2, Z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 6, b - 12, 12, 16); x.fillStyle = CREAM; x.fillRect(a - 5, b - 11, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(a - 1, b - 9, 2, 6); x.fillRect(a - 1, b - 1, 2, 2); }); else if (n.warden && !save.sigils[n.warden]) over(X, 1.95 + Math.sin(t * 3) * .07, Z, (a, b) => mote(x, 'star', a, b, t, 1)); }
   for (const p of pickups) if (!save.got[p.key] && (t + p.x) % 2 < .5 && sees3(p.x, p.y)) over(p.x + .8, .6, p.y + .5, (a, b) => mote(x, 'star', a, b, t));
   for (const [X, Z, b] of smokes) for (let i = 0; i < 3; i++) { const q = (t * .35 + i / 3 + X * .37) % 1; over(X + (b === 4 ? -1.3 : .45) + q * .5, (b === 4 ? 3.9 : 2.1) + q * 1.5, Z - .4, (a, c) => { x.globalAlpha = .55 * (1 - q); x.fillStyle = '#e8dcd8'; const r = 2 + q * 5 | 0; x.fillRect(a - r, c - r, r * 2, r * 2 - 1); x.fillRect(a - r + 1, c - r - 1, r * 2 - 2, r * 2 + 1); x.globalAlpha = 1; }); }
-  if (pal.on && pal.heart > 0) over(pal.x, SPR[pal.sp].height * .8 / T * .9 + 1.6 - pal.heart * .3, pal.z, (a, b) => mote(x, 'heart', a, b, t, 1));
+Life.overlay(x, over, beasts, t);
   drawMotes(x, W, H, BIOMES[here].fx, t, dt, pl.px, pl.py * .75);
 }
 const drawWorld = (...a) => (R3.ok && !R3.lost() ? drawWorld3D : drawWorld2D)(...a);

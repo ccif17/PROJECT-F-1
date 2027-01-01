@@ -80,6 +80,28 @@ for name, s in small.items():
     im = Image.fromarray(rgba); im = im.crop(im.getbbox()); im.save(ROOT / f'sprites/{name}.png')
     print(name, im.size)
 
+# Two creatures run off the bottom of the sheet. Draw the rest of them so they can walk around.
+from PIL import ImageDraw
+INK = (42, 26, 46, 255)
+def complete(name, extra, paint):
+    top = Image.open(ROOT / f'sprites/{name}.png').convert('RGBA'); im = Image.new('RGBA', (top.width, top.height + extra)); paint(ImageDraw.Draw(im), top.height)
+    a = np.asarray(im).copy(); al = a[..., 3] > 0; pad = np.pad(al, 1); ring = (pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]) & ~al; a[ring] = INK; im = Image.fromarray(a); im.alpha_composite(top); im.save(ROOT / f'sprites/{name}.png')
+def dragon(d, h):
+    C, D, L, B = '#94b0a6', '#5f8890', '#b4c8b8', '#fbe6bd'
+    d.polygon([(60, h + 2), (74, h + 10), (86, h + 9), (82, h + 15), (70, h + 18), (56, h + 14)], fill=C); d.polygon([(80, h + 6), (87, h + 4), (85, h + 12)], fill='#e07848')
+    d.rectangle((50, h + 10, 55, h + 21), fill=D); d.rectangle((36, h + 8, 40, h + 20), fill=D); d.ellipse((28, h - 12, 66, h + 15), fill=C); d.ellipse((50, h - 2, 69, h + 18), fill=C); d.arc((50, h - 2, 69, h + 18), 120, 290, fill=D)
+    d.rectangle((58, h + 12, 65, h + 21), fill=C); d.rectangle((29, h + 2, 35, h + 21), fill=C); d.ellipse((36, h - 10, 50, h + 13), fill=B)
+    for y in (h + 1, h + 5, h + 9): d.line((38, y, 48, y), fill='#c8a078')
+    d.line((54, h, 60, h - 1), fill=L)
+    for x0 in (27, 56): d.rectangle((x0, h + 20, x0 + 10, h + 22), fill=C); [d.rectangle((x0 + k, h + 22, x0 + k + 1, h + 23), fill='#fff6df') for k in (0, 4, 8)]
+def spirit(d, h):
+    P, Q, R = '#dcb8a4', '#b88c84', '#f4dcc8'
+    d.rectangle((15, h + 20, 18, h + 24), fill='#fbe6bd'); d.rectangle((23, h + 20, 26, h + 24), fill='#fbe6bd'); d.rectangle((13, h + 24, 18, h + 25), fill='#8f6240'); d.rectangle((21, h + 24, 26, h + 25), fill='#8f6240')
+    d.polygon([(6, h - 2), (34, h - 2), (30, h + 5), (40, h + 20), (1, h + 20), (11, h + 5)], fill=P); d.polygon([(26, h + 5), (30, h + 5), (40, h + 20), (30, h + 20)], fill=Q); d.rectangle((11, h + 4, 30, h + 6), fill='#98a050')
+    for x in range(3, 40, 6): d.ellipse((x, h + 17, x + 3, h + 20), fill=R)
+    for x, y, c in ((9, 12, '#dc6a62'), (17, 15, '#f6cf5b'), (25, 11, '#fff6df'), (31, 16, '#dc6a62'), (14, 9, '#fff6df')): d.rectangle((x, h + y, x + 1, h + y + 1), fill=c)
+complete('verdrake', 25, dragon); complete('posybelle', 27, spirit)
+
 # The game reads the sprites from here, so it also works when index.html is opened straight from disk.
 import base64
 lines = [f"  {n}: 'data:image/png;base64,{base64.b64encode((ROOT / f'sprites/{n}.png').read_bytes()).decode()}'" for n in BOXES]

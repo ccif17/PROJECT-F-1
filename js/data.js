@@ -140,23 +140,23 @@ const HOME = Object.fromEntries(Object.entries(BIOMES).filter(([, b]) => b.sp).m
 // ---------- Playable characters: one for each corner of the map ----------
 const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, what it does]
   frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'south-west', d: 'Wanderer and lute player from the mushroom village.',
-    p: ['Hearty Tune', 'The creature leading your party has 20 extra health.'] },
+    p: ['Hearty Tune', 'The first creature in your team has 20 extra health.'] },
   laszlo: { n: 'Laszlo', role: 'Dwarf merchant', home: 'bazaar', at: 'south-east', d: 'Has one of everything, and a price for each.',
     p: ['Haggler', 'Everything at the market costs 20% less.'] },
   taimal: { n: 'Taimal', role: 'Dark elf', home: 'observatory', at: 'north-west', d: 'Says little. The staff does the watching.',
-    p: ['Shadow Step', 'Running from a wild creature always works.'] },
+    p: ['Shadow Step', 'Call your creatures back and every wild pursuer loses you, always.'] },
   smerz: { n: 'Smerz', role: 'Old goblin', home: 'rustworks', at: 'north-east', d: 'Master distiller. The laugh arrives before the goblin does.',
     p: ['Lucky Find', 'Rewards are luckier: double buttons, bonus items, fuller parcels.'] },
 };
 
 const ITEMS = {
-  bell: { n: 'Friend Bell', cost: 60, d: 'Ring it at a wild Oddling to invite it along.' },
+  bell: { n: 'Friend Bell', cost: 60, d: 'Throw it at a worn-out wild creature to invite it along.' },
   tonic: { n: 'Tonic', cost: 50, d: 'Restores 40 health.', heal: 40 },
   feast: { n: 'Picnic', cost: 140, d: 'Restores all health and clears scorch and daze.', heal: 999 },
-  tea: { n: 'Wake-up Tea', cost: 120, d: 'Rouses a tuckered-out Oddling at half health.', wake: 1 },
+  tea: { n: 'Wake-up Tea', cost: 120, d: 'Rouses a tuckered-out creature at half health.', wake: 1 },
 };
 const TRAINERS = [
-  ['Pip', 'You looked at me! That means a bout. Those are the rules.', 'I should stop making eye contact.'],
+  ['Pip', 'You walked past me! That means a bout. Those are the rules.', 'I should stop making eye contact.'],
   ['Hollis', 'I have been practising that entrance all day.', 'The entrance was the best part.'],
   ['Wren', 'Quick one before lunch?', 'I will be eating lunch sadly.'],
   ['Odalys', 'My Oddlings are restless. Yours look willing.', 'Well, now mine are asleep.'],
@@ -168,7 +168,7 @@ const TRAINERS = [
 
 // ---------- Stats ----------
 const playing = k => Game.save.hero === k;
-const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100) + m.lv + 12 + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
+const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100 * (m.alpha ? 1.4 : 1) * (m.tough || 1)) + m.lv + 12 + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
 /** Change the party order; everyone keeps the damage they had, even if their maximum changes. */
 const reorder = fn => { const all = [...Game.save.party, ...Game.save.box], hurt = all.map(m => maxHp(m) - m.hp); fn(); all.forEach((m, i) => { m.hp = m.hp > 0 ? Math.max(1, maxHp(m) - hurt[i]) : 0; }); };
 const priceOf = k => Math.ceil(ITEMS[k].cost * (playing('laszlo') ? .8 : 1));
