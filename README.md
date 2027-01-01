@@ -12,19 +12,26 @@ and press A to say hello. Browsers without WebGL2 get a flat 2D view instead.
 | Creature | Type | Biome |
 | --- | --- | --- |
 | Tomewing | Mystic | The Open Archive |
-| Grumbeard | Mystic | Stargazer Heights |
+| Grumbeard | Mystic | Evernight Forest |
 | Umbrasol | Ember | Eclipse Caldera |
 | Bubbird | Tide | Bubble Springs |
-| Shagroot | Leaf | Mossback Woods |
+| Shagroot | Leaf | Toadstool Underwood |
 | Bowlerfin | Tide | Bowler Wharf |
-| Clawnival | Revel | Lantern Bazaar |
+| Clawnival | Revel | Highmarket Peaks |
 | Bloomonitor | Leaf | Sixhand Jungle |
 | Quereel | Tide | Riddle Reef |
 | Baristowl | Revel | Steamcup Terrace |
-| Tinwick | Steel | The Rustworks |
+| Tinwick | Steel | Goblin Stillworks |
 | Regalion | Steel | Crownfall Keep |
 | Verdrake | Ember | Wyrmridge |
 | Posybelle | Leaf | Bouquet Meadows |
+
+You choose one of four characters, and each begins in a different corner of the map:
+Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszlo the dwarf merchant
+(a mountain city of dwarves, Highmarket Peaks, Clawnival), Taimal the dark elf (Evernight Forest, where it is
+always night, Grumbeard) and Smerz the old goblin
+(forge and distillery town of Goblin Stillworks, Tinwick). Their portraits are built from the pen drawings in
+`art/heroes` by `tools/build_heroes.py`. They are defined in `HEROES` in `js/data.js`.
 
 ## Controls
 
@@ -48,7 +55,7 @@ Progress saves in the browser.
 - `js/battle.js` bouts. `js/ui.js` menus and input. `js/audio.js` music and effects. `js/main.js` story and game loop
 - `tools/extract_sprites.py` cuts `sprites/` from the sheet (needs Pillow and NumPy)
 - `tools/props3d.py` the 3D prop catalogue; `tools/build_models.py` bakes it into `js/models.js` (`pip install bpy numpy pillow`)
-- `js/models.js` and `js/sprites.js` are generated; do not edit them by hand
+- `js/models.js`, `js/heroes.js` and `js/sprites.js` are generated; do not edit them by hand
 - `tools/check.js`, `tools/shots.js` playthrough checks and screenshots (need Playwright)
 
 Fonts: Jersey 15 and Pixelify Sans, both under the SIL Open Font License (see `fonts/`).

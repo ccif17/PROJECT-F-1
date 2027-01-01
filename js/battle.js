@@ -38,7 +38,7 @@ function stage(id) {
 }
 const skies = {};
 function sky(id, W, hz) { const k = [id, W, hz].join(); if (skies[k]) return skies[k]; const c = canvas(W, hz + 8), x = c.getContext('2d'), [a, b] = BIOMES[id].sky.map(hex), r = mulberry(7); for (let y = 0; y < hz + 8; y++) { const f = Math.min(1, Math.floor(y / hz * 12) / 11); x.fillStyle = `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * f))})`; x.fillRect(0, y, W, 1); }
-  if (id === 'observatory') { x.fillStyle = '#ffe27a'; for (let i = 0; i < 60; i++) x.fillRect(r() * W, r() * hz, r() < .2 ? 2 : 1, 1); } else if (id !== 'caldera') { x.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 7; i++) { const X = r() * W, Y = r() * hz * .6; for (let j = 0; j < 4; j++) x.fillRect(X + j * 7 - r() * 8, Y + (j % 2) * 3, 20 + r() * 24, 5); } } return skies[k] = c; }
+  if (id === 'observatory') { x.fillStyle = '#fff4d0'; x.beginPath(); x.arc(W * .68, hz * .42, 11, 0, 7); x.fill(); x.fillStyle = `rgb(${a})`; x.beginPath(); x.arc(W * .68 - 5, hz * .42 - 3, 9.5, 0, 7); x.fill(); x.fillStyle = '#ffe27a'; for (let i = 0; i < 60; i++) x.fillRect(r() * W, r() * hz, r() < .2 ? 2 : 1, 1); } else if (id !== 'caldera') { x.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 7; i++) { const X = r() * W, Y = r() * hz * .6; for (let j = 0; j < 4; j++) x.fillRect(X + j * 7 - r() * 8, Y + (j % 2) * 3, 20 + r() * 24, 5); } } return skies[k] = c; }
 function drawArena(x, W, H, id, hz, t, pads) {
   if (!R3.ok || R3.lost()) { x.drawImage(backdrop(id, W, H, hz), 0, 0, Math.ceil(W / 2) * 2, Math.ceil(H / 2) * 2); return null; }
   const S = stage(id), B = BIOMES[id], foc = H * 1.1, p = .1, ey = 1.5, D = 8, view = sx => R3.aim(W, H, { x: sx, y: ey - D * Math.sin(p), z: -D * Math.cos(p), D, p, foc, oy: H / 2 - foc * Math.tan(p) - hz, near: .5 }), fog = { c: R3.c01(B.sky[1]), a: 13, b: 20 };
@@ -46,7 +46,9 @@ function drawArena(x, W, H, id, hz, t, pads) {
   for (const o of S.items) R3.put(o.n, o.x, 0, -o.d, o.s); if (B.mark === 'windmill') R3.put('sails', -2.4, 2.93, -13.7, 1.15); const gc = R3.c01(B.t[2]); for (const [X, d] of S.grass) R3.put('grass', X, 0, -d, 1, gc);
   R3.flush(t, fog, [0, 0, 0], { sails: -t * .7 }); R3.planes(t, fog); R3.plane(0, [-20, -24, 20, 0], 0, { g: S.g }); R3.plane(5, [-60, -70, 60, -24], -.02, { col: [...R3.c01(B.g[1]), 1] });
   if (spots) { R3.blend(true); spots.forEach(([X, z], i) => { const r = i ? 1.15 : 1.75, c = R3.c01(B.p[0]), e = R3.c01(B.p[1]); R3.disc(X, z + .06, r * 1.08, r * .62, .9, e, .01); R3.disc(X, z, r, r * .56, 1, c, .02); R3.disc(X, z, r * .72, r * .4, .5, e, .03); }); R3.blend(false); }
-  x.drawImage(R3.canvas, 0, 0, W, H); return spots && spots.map(([X, z]) => { const q = R3.project(X, 0, z); return [Math.round(q.x), Math.round(q.y)]; });
+  x.drawImage(R3.canvas, 0, 0, W, H);
+  if (B.night) nightfall(x, W, H, .55, [[-2.4, 2, -14.5, 4.5], ...S.items.filter(o => GLOW[o.n]).map(o => [o.x, 1, -o.d, 2])].map(([X, Y, Z, r]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, '#c8a8f8', 1]; }), t);
+  return spots && spots.map(([X, z]) => { const q = R3.project(X, 0, z); return [Math.round(q.x), Math.round(q.y)]; });
 }
 
 Bout.layout = (W, H) => { const ui = Math.min(H * .34, $('#dlg').offsetHeight / (Game.unit || 1) || 70), f = H - ui; return { foe: [Math.round(W * .74), Math.round(f * .66)], me: [Math.round(W * .25), Math.round(f + 8)], hz: Math.round(f * .36), f }; };

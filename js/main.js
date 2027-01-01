@@ -5,13 +5,13 @@ const pl = { x: 0, y: 0, px: 0, py: 0, tx: -1, ty: -1, dir: 'down', moving: fals
 const sigils = () => Object.keys(Game.save.sigils).length;
 
 const Game = {
-  save: blank(), mode: 'title', W: 360, H: 240, unit: 1, Q: 1, cap: 4, script: 0, region: '', muted: false,
+  save: blank(), mode: 'title', W: 360, H: 240, unit: 1, Q: 1, cap: 4, dusk: 0, fresh: true, script: 0, region: '', muted: false,
   store() { const s = this.save; if (!s.started) return; s.x = pl.x; s.y = pl.y; s.dir = pl.dir; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} },
-  load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && s.started ? { ...blank(), ...s } : null; } catch { return null; } },
+  load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && s.started && s.party.length ? { ...blank(), ...s } : null; } catch { return null; } },
   toggleSound() { this.muted = !this.muted; Sound.mute(this.muted); try { localStorage.setItem(KEY + '-mute', this.muted ? '1' : ''); } catch {} UI.toast(this.muted ? 'Sound off' : 'Sound on'); },
   press(k) { if (this.mode !== 'world' || this.script || pl.moving) return; if (k === 'a') this.run(interact); if (k === 'b' && !matchMedia('(pointer:coarse)').matches) this.run(mainMenu); },
   async run(fn, ...a) { if (this.script) return; this.script++; try { await fn(...a); } finally { this.script--; if (this.mode === 'world' && !this.script) this.store(); } },
-  place(x, y, dir = 'down') { Object.assign(pl, { x, y, px: x * T, py: y * T, tx: -1, ty: -1, dir, face: dir, moving: false }); stockRoamers(pl, true); this.enter(); pal.snap(pl); },
+  place(x, y, dir = 'down') { Object.assign(pl, { x, y, px: x * T, py: y * T, tx: -1, ty: -1, dir, face: dir, moving: false }); stockRoamers(pl, true); this.fresh = true; this.enter(); pal.snap(pl); },
   enter() { const id = regionAt(pl.x, pl.y); if (id === this.region) return; const first = this.region; this.region = id; document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]); Sound.play(id); if (this.mode === 'world') UI.toast(`<strong>${BIOMES[id].n}</strong>${BIOMES[id].sp ? `<span>Home of ${this.save.seen[BIOMES[id].sp] ? DEX[BIOMES[id].sp].n : 'something unseen'}</span>` : ''}`); return first; },
 };
 
@@ -75,7 +75,7 @@ async function fightWarden(n) {
 
 const TALK = {
   async prof(n) {
-    const S = Game.save, name = n.name; if (!S.party.length) return starter(name);
+    const S = Game.save, name = n.name; if (S.hero && !S.met) { S.met = 1; S.bag.bell += 3; S.bag.tonic += 2; await UI.say(`${HEROES[S.hero].n}! All the way from ${BIOMES[HEROES[S.hero].home].n}, and the ${DEX[S.first].n} still likes you. Splendid.`, { name }); Sound.fx('item'); await UI.say('Here, for the road: three more Friend Bells and two tonics. The stones are just south-east of the fountain.', { name }); return; }
     if (!Object.keys(S.caught).some(k => k !== S.first)) return UI.say('Weaken a wild Oddling, then ring a Friend Bell from your bag. They join whoever gave them a good bout.', { name });
     const s = sigils(), c = Object.keys(S.caught).length; await UI.say(c === 14 ? 'All fourteen kinds! I have run out of pages. I have never run out of pages.' : `${c} of 14 kinds in your Field Guide and ${s} of 14 sigils. Each kind has one home. Find the home, find the Oddling.`, { name });
   },
@@ -102,7 +102,7 @@ async function interact() {
   if (r) return meet(r);
   if (n) { n.dir = OPP[pl.dir]; Sound.fx('blip'); if (n.warden) await fightWarden(n); else if (n.trainer) await (S.beaten[n.key] ? UI.say(n.line[2], { name: n.name }) : fightTrainer(n)); else if (n.text) await UI.say(n.text, { name: n.name }); else await TALK[n.key](n); return; }
   if (!th && pal.on) { const a = pal.x - pl.px / T - .5, b = pal.z - pl.py / T - .6, d = Math.hypot(a, b); if (d < 2 && (a * dx + b * dy) / d > .6) return petPal(); }
-  if (!th) { if (inside(x, y) && kind[at(x, y)] === LIQ) await UI.say({ caldera: 'Lava. You decide against it.', archive: 'A pool of ink. Somebody has dipped a very large pen in it.', coffee: 'The stream is coffee. Actual coffee.', rustworks: 'Green coolant. It hums a little.' }[Game.region] || 'The water is clear and not at all your size of deep.'); return; }
+  if (!th) { if (inside(x, y) && kind[at(x, y)] === LIQ) await UI.say({ caldera: 'Lava. You decide against it.', archive: 'A pool of ink. Somebody has dipped a very large pen in it.', coffee: 'The stream is coffee. Actual coffee.', rustworks: 'A river of Smerz\'s finest. The fish in it are singing.' }[Game.region] || 'The water is clear and not at all your size of deep.'); return; }
   if (th.type === 'say') await UI.say(th.text);
   if (th.type === 'stone') { const b = HOME[th.sp]; await UI.say(S.sigils[b] ? `The ${BIOMES[b].sig} stone. It is warm.` : `A dark stone, carved with the name ${BIOMES[b].n}.`); }
   if (th.type === 'camp') { const id = th.id || 'hub'; healAll(); S.rest = id; const fresh = !S.camps[id]; S.camps[id] = 1; Sound.fx('heal'); await UI.say(id === 'hub' ? 'The fountain water is cold and bright. Everyone feels wonderful.' : `You rest by the lantern. Everyone is back on their feet.${fresh ? ' You can now travel here from the map.' : ''}`); }
@@ -113,17 +113,27 @@ const PAL_LINES = {
 async function petPal() { const m = Game.save.party.find(m => m.hp > 0); pal.hop = 1; pal.heart = 2.4; Sound.fx('join'); await UI.say(m.hp < maxHp(m) * .35 ? `${DEX[m.sp].n} is worn out, but it is keeping up with you.` : PAL_LINES[m.sp], { name: DEX[m.sp].n }); }
 
 // ---------- Opening and ending ----------
+const dress = () => { FOLK.player = FOLK['hero_' + Game.save.hero] || FOLK.classic; };
+/** Character select. The stage behind the cards shows the focused character at home. Resolves to a HEROES key, or null for back. */
+async function chooseHero() {
+  const ks = Object.keys(HEROES); let s = 0; $('#title').hidden = true;
+  for (;;) {
+    const i = await UI.pick({ title: 'Who are you?', cols: 4, cls: 'heroes', start: s, items: ks.map(k => ({ html: `<span class="face hero"><img src="${FOLK['hero_' + k].down[0].toDataURL()}" alt="" draggable="false"></span><strong>${HEROES[k].n}</strong><small>${HEROES[k].role}</small>` })), note: i => { const h = HEROES[ks[i]], B = BIOMES[h.home]; Game.preview = ks[i]; return `${h.d} Starts in <strong>${B.n}</strong>, in the ${h.at}, with ${DEX[B.sp].n} ${chip(DEX[B.sp].t)}`; } });
+    if (i < 0) { Game.preview = ''; $('#title').hidden = false; return null; } s = i; if (await UI.ask(`Set out as ${HEROES[ks[i]].n}?`, 'Set out', 'Go back')) return ks[i];
+  }
+}
+function beginAs(k) {
+  const h = HEROES[k], sp = BIOMES[h.home].sp, S = Game.save = { ...blank(), started: true, hero: k, first: sp, rest: h.home, map: 2 }; S.camps.hub = S.camps[h.home] = 1; S.seen[sp] = S.caught[sp] = 1; S.party.push(newMon(sp, 5));
+  dress(); const [x, y] = centre(h.home); Game.place(x - 1, y + 1, 'down'); Game.store();
+}
 async function intro() {
-  const name = 'Prof. Fieldwick'; await wait(500);
-  await UI.say('There you are! And on time, which makes one of us.', { name }); await UI.say('Around this green lie fourteen lands, and each is home to one kind of Oddling. A flying book. A fish with a job. A bush with opinions.', { name });
-  await UI.say('Each land also has a Warden. Win their sigil and one of the old stones here lights up. Nobody has lit all fourteen in my lifetime.', { name }); await starter(name);
+  const S = Game.save, h = HEROES[S.hero], B = BIOMES[h.home], sp = DEX[B.sp].n, name = 'Letter from Prof. Fieldwick', [x, y] = regionPos(h.home); await wait(500);
+  await UI.say(`Dear ${h.n}, by now you will have noticed the ${sp} beside you. It has made up its mind, and they do not change it.`, { name });
+  await UI.say('Fourteen lands surround Crossing Green, and each is home to one kind of Oddling. Each has a Warden too. Win a Warden\'s sigil and one of our old stones lights up. Nobody has lit all fourteen in my lifetime.', { name });
+  await UI.say(`Start with ${B.w}, right there in ${B.n}, or wander first: ${BIOMES[WORLD[y][x ? x - 1 : 1]].n} lies to the ${x ? 'west' : 'east'}, and ${BIOMES[WORLD[1][x]].n} to the ${y ? 'north' : 'south'}.`, { name });
+  await UI.say('I have packed five Friend Bells and some tonic. Come and find me in the middle of the map. I will be the one in the garden.', { name });
 }
-async function starter(name) {
-  const S = Game.save, ks = ['shagroot', 'umbrasol', 'bowlerfin'];
-  await UI.say('Three of them have been following me since breakfast. Who would you like to walk with?', { name });
-  for (;;) { const i = await UI.pick({ title: 'Choose a companion', cancel: false, cols: 3, cls: 'starters', items: ks.map(k => ({ html: `${face(k, 'big')}<strong>${DEX[k].n}</strong>${chip(DEX[k].t)}` })), note: i => DEX[ks[i]].d }); if (!await UI.ask(`Walk with ${DEX[ks[i]].n}?`, 'Yes', 'Let me think')) continue; S.party.push(newMon(ks[i], 5)); S.first = ks[i]; S.seen[ks[i]] = S.caught[ks[i]] = 1; Sound.fx('join'); await UI.say(`${DEX[ks[i]].n} fell into step beside you.`); break; }
-  await UI.say('Splendid. You have five Friend Bells and some tonic. Go north to the Archive, west to the Meadows, east to the Bazaar or south to the Wharf. Any order you like!', { name });
-}
+
 async function ending() {
   const p = el('div', 'panel full ending', `<h2>The ring is lit</h2><div class="parade">${ORDER.map(k => face(k)).join('')}</div><p>Fourteen lands, fourteen stones, and one traveller with very tired boots. The Oddlings are still out there, and Ondine will always want another bout.</p>`); $('#ui').append(p); await UI.say('Thank you for playing Oddlings.'); p.remove();
 }
@@ -158,25 +168,30 @@ async function mapMenu() {
   const i = await UI.pick({ title: 'Map', cols: 5, cls: 'full map', start: here, items: ids.map((id, n) => { const B = BIOMES[id], open = S.camps[id] || id === 'hub'; return { html: `${B.sp ? face(B.sp, S.seen[B.sp] ? '' : 'hidden') : '<span class="face town"></span>'}<span class="nm">${B.n}</span>${S.sigils[id] ? '<i class="sig"></i>' : ''}${n === here ? '<i class="you"></i>' : ''}`, style: `--a:${B.g[0]};--b:${B.g[1]};--d:${B.p[0]}`, off: !open, cls: open ? '' : 'far' }; }), note: i => { const id = ids[i], B = BIOMES[id]; return `<strong>${B.n}.</strong> ${S.sigils[id] ? B.sig + ' won. ' : B.w ? 'Warden ' + B.w + '. ' : ''}${S.camps[id] || id === 'hub' ? 'Select to travel here.' : 'Rest at its lantern to travel here.'}`; } });
   if (i < 0) return; const id = ids[i], [x, y] = centre(id); Sound.fx('enter'); await Bout.tween(300, p => { Bout.wipe = p; }); Game.place(x + (id === 'hub' ? 0 : -1), y + (id === 'hub' ? 2 : 1), 'down'); Bout.tween(300, p => { Bout.wipe = 1 - p; }); return 'leave';
 }
-const typeMenu = () => UI.pick({ title: 'Types', cls: 'full', items: [{ html: 'Close' }], foot: `<div class="types">${Object.keys(TYPES).filter(t => TYPES[t].beats.length).map(t => `<div>${chip(t)}<span>strong against</span>${TYPES[t].beats.map(chip).join('')}</div>`).join('')}</div><p>Strong moves do double. Moves do half against their own type, or against a type that beats them. Plain moves are always even.</p>` });
+const typeMenu = () => UI.pick({ title: 'Types', cls: 'full', items: [{ html: 'Close' }], foot: `<div class="types">${Object.keys(TYPES).filter(t => TYPES[t].beats.length).map(t => `<div>${chip(t)}<span>strong against</span>${TYPES[t].beats.map(chip).join('')}</div>`).join('')}</div><p>Strong moves do double. Moves do half against a type that beats them. Plain moves are always even.</p>` });
 
 // ---------- Title ----------
 async function title(saved) {
   Game.mode = 'title'; document.body.classList.add('titling'); const t = $('#title'); t.hidden = false;
   for (;;) {
     const i = await UI.pick({ cancel: false, cls: 'start', items: [...(saved ? [{ html: 'Continue' }] : []), { html: 'New journey' }, { html: 'How to play' }] }), c = saved ? i : i + 1;
-    if (c === 2) { await UI.pick({ title: 'How to play', cls: 'full', items: [{ html: 'Got it' }], foot: '<ul class="help"><li>Walk with the arrow keys, WASD or the touch pad. Hold Shift or B to run.</li><li>Z, Enter or A talks and confirms. X, Esc or the Menu button opens the menu.</li><li>Walk into an Oddling, or through tall grass, to start a bout.</li><li>Wear a wild one down, then ring a Friend Bell to invite it along.</li><li>Lanterns heal everyone and open fast travel on the map.</li><li>Beat all fourteen Wardens, in any order, to light the stones.</li><li>The game saves itself in this browser. M turns sound on and off.</li></ul>' }); continue; }
+    if (c === 2) { await UI.pick({ title: 'How to play', cls: 'full', items: [{ html: 'Got it' }], foot: '<ul class="help"><li>Pick one of four characters. Each starts in a different corner of the map with its own companion.</li><li>Walk with the arrow keys, WASD or the touch pad. Hold Shift or B to run.</li><li>Z, Enter or A talks and confirms. X, Esc or the Menu button opens the menu.</li><li>Walk into an Oddling, or through tall grass, to start a bout.</li><li>Wear a wild one down, then ring a Friend Bell to invite it along.</li><li>Lanterns heal everyone and open fast travel on the map.</li><li>Beat all fourteen Wardens, in any order, to light the stones.</li><li>The game saves itself in this browser. M turns sound on and off.</li></ul>' }); continue; }
     if (c === 1 && saved && !await UI.ask('Start over? Your saved journey will be replaced.', 'Start over', 'Keep it')) continue;
-    await Bout.tween(400, p => { Bout.wipe = p; }); t.hidden = true; document.body.classList.remove('titling'); Game.mode = 'world'; Game.region = '';
-    if (c === 0) { Game.save = saved; Game.place(saved.x, saved.y, saved.dir); Bout.tween(400, p => { Bout.wipe = 1 - p; }); if (!saved.party.length) Game.run(starter, 'Prof. Fieldwick'); }
-    else { Game.save = blank(); Game.save.started = true; Game.save.camps.hub = 1; const [x, y] = regionPos('hub'); Game.place(x * RW + 6, y * RH + 8, 'up'); Bout.tween(400, p => { Bout.wipe = 1 - p; }); Game.run(intro); }
+    const hero = c === 1 ? await chooseHero() : ''; if (hero === null) continue;
+    await Bout.tween(400, p => { Bout.wipe = p; }); t.hidden = true; Game.preview = ''; document.body.classList.remove('titling'); Game.mode = 'world'; Game.region = '';
+    if (c === 0) { Game.save = saved; dress(); if (saved.map === 2 && !solid[at(saved.x, saved.y)]) Game.place(saved.x, saved.y, saved.dir); else { const [x, y] = centre(saved.rest); saved.map = 2; Game.place(x - (saved.rest === 'hub' ? 0 : 1), y + (saved.rest === 'hub' ? 2 : 1)); } /* the lands moved in map 2 */ Bout.tween(400, p => { Bout.wipe = 1 - p; }); }
+    else { beginAs(hero); Bout.tween(400, p => { Bout.wipe = 1 - p; }); Game.run(intro); }
     return;
   }
 }
 const TITLE_ROW = ['umbrasol', 'bowlerfin', 'regalion', 'shagroot', 'clawnival', 'grumbeard', 'baristowl', 'bloomonitor', 'tinwick', 'bubbird', 'tomewing', 'quereel'];
 function drawTitle(x, W, H, t, dt) {
-  const ids = WORLD.flat().filter(k => k !== 'hub'), id = ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * .42), t);
+  const ids = WORLD.flat().filter(k => k !== 'hub'), h = HEROES[Game.preview], id = h ? h.home : ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * (h ? .24 : .42)), t);
   document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]);
+  if (h) { // the focused character: portrait rising from behind the cards, then the walking sprite and companion
+    const box = $('.heroes'), y = box ? Math.round(box.offsetTop / Game.unit) : Math.round(H * .58), im = FOLK['hero_' + Game.preview].down[[0, 1, 0, 2][(t * 5 | 0) % 4]], sp = BIOMES[id].sp, D = DEX[sp], F = FACES[Game.preview], hx = Math.round(W * .55), cx = Math.round(W * .79);
+    shadow(x, hx, y - 7, 20); x.drawImage(im, hx - im.width, y - 5 - im.height * 2, im.width * 2, im.height * 2); shadow(x, cx, y - 7, 30); drawCreature(x, sp, cx, y - 5 - (D.fly ? 10 + Math.sin(t * 2.5) * 4 : 0), false, 2); drawMotes(x, W, H, BIOMES[id].fx, t, dt); x.drawImage(F, Math.round(W * .24 - F.width / 2), y - Math.min(F.height - 4, y - 6)); return;
+  }
   const gap = 84, span = gap * TITLE_ROW.length, y = Math.round(H * .76); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 70, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); if (X > W + 60) return; shadow(x, X, y, SPR[k].width * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left); });
   drawMotes(x, W, H, BIOMES[id].fx, t, dt);
 }
@@ -197,10 +212,10 @@ function frame(now) {
 }
 async function boot(data) {
   try { Game.muted = !!localStorage.getItem(KEY + '-mute'); Sound.mute(Game.muted); } catch {}
-  await Promise.all([loadSprites(), ATLAS_IMG.decode().catch(() => {}), R3.ok && R3.load(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
+  await Promise.all([loadSprites(), loadFaces(), ATLAS_IMG.decode().catch(() => {}), R3.ok && R3.load(), document.fonts.load('16px Jersey').catch(() => {}), document.fonts.load('600 16px Pixelify').catch(() => {})]); buildArt(); genWorld();
   const saved0 = Game.load(), first = [[2, 1], saved0 && [Math.floor(saved0.x / RW), Math.floor(saved0.y / RH)], [1, 1], [3, 1], [2, 0], [2, 2]].filter(Boolean);
   for (let i = 0; i < first.length; i++) { groundOf(...first[i]); $('#loading i').style.width = (i + 1) / first.length * 100 + '%'; await new Promise(r => setTimeout(r)); }
-  const rest = WORLD.flatMap((r, y) => r.map((_, x) => [x, y])), more = () => { const q = rest.shift(); if (!q) return; groundOf(...q); setTimeout(more, 120); }; setTimeout(more, 1500); // paint the far lands while the title shows
+  const rest = WORLD.flatMap((r, y) => r.map((_, x) => [x, y])).sort((a, b) => (b[0] % 4 === 0 && b[1] !== 1) - (a[0] % 4 === 0 && a[1] !== 1)), more = () => { const q = rest.shift(); if (!q) return; groundOf(...q); setTimeout(more, 120); }; setTimeout(more, 400); // paint the far lands, starting corners first, while the title shows
   $('#loading').remove(); bindPad(); resize(); new ResizeObserver(resize).observe($('#stage')); $('#menuBtn').onclick = () => { Sound.start(); if (!pl.moving) Game.run(mainMenu); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Sound.start(), { once: true });
   addEventListener('pagehide', () => { if (!Bout.on) Game.store(); }); Sound.play('meadow'); requestAnimationFrame(frame); title(Game.load() || (data && data.save && data.save.started ? data.save : null));

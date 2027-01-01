@@ -67,6 +67,9 @@ function genRegion(id, rx, ry) {
     things.set(at(ox + CX + 2, oy + CY - 3), { type: 'say', text: nb.map(n => n.join(': ')).join('. ') + '.' }); reserve.add((CY - 3) * RW + CX + 2);
   }
 
+  if (B.village) { // small houses gathered round the plaza, and the people who live in them
+    const V = B.village; for (let n = 0, t = 0; n < V.n && t < 900; t++) { const x = ri(2, RW - 5), y = ri(3, RH - 5); let ok = Math.hypot(x + 1 - CX, y + 1 - CY) < 13; for (let j = -1; j < 4; j++) for (let i = -1; i < 3; i++) if (!free(x + i, y + j)) { if (j < 3 || K(x + i, y + j) !== PATH) ok = false; } if (!ok) continue; building(V.houses[n % V.houses.length], x, y, 2, 2, { type: 'say', text: pickOf2(V.doors, r) }); n++; }
+  }
   // liquid and tall grass blobs
   const blob = (v, x0, y0, rw, rh) => { for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) if (((x - x0) / rw) ** 2 + ((y - y0) / rh) ** 2 + (r() - .5) * .25 < 1 && free(x, y) && (v === LIQ ? K(x, y) === GROUND && ![[-1, 0], [1, 0], [0, 1], [0, -1]].some(([a, b]) => K(x + a, y + b) === PATH) : K(x, y) === GROUND)) set(x, y, v); };
   const quads = [[7, 5], [21, 5], [7, 17], [21, 17]];
@@ -79,8 +82,8 @@ function genRegion(id, rx, ry) {
   for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
     const e = Math.min(x, y, RW - 1 - x, RH - 1 - y), k = K(x, y), i = at(ox + x, oy + y);
     if (k === PATH || k === LIQ || solid[i] || (e && reserve.has(y * RW + x))) continue;
-    if (e === 0 || (e === 1 && r() < .22)) { set(x, y, GROUND); if (e === 0) raised[i] = 1; prop(B.walls[r() < .68 ? 0 : 1], ox + x, oy + y, { dx: ri(-2, 2) }); }
-    else if (k === GROUND && r() < (hub ? .05 : .085)) prop(B.props[ri(0, B.props.length - 1)], ox + x, oy + y, { dx: ri(-3, 3) });
+    if (e === 0 || (e === 1 && r() < (B.dense ? .5 : .22))) { set(x, y, GROUND); if (e === 0) raised[i] = 1; prop(B.walls[r() < .68 ? 0 : 1], ox + x, oy + y, { dx: ri(-2, 2) }); }
+    else if (k === GROUND && r() < (hub ? .05 : B.dense || .085)) prop(B.props[ri(0, B.props.length - 1)], ox + x, oy + y, { dx: ri(-3, 3) });
   }
   const flood = () => { const seen = new Set(), q = [hub ? [CX - 4, CY + 2] : [CX, CY]]; const occ = new Set(npcs.filter(n => n.region === id).map(n => (n.y - oy) * RW + n.x - ox)); while (q.length) { const [x, y] = q.pop(), k = y * RW + x; if (x < 0 || y < 0 || x >= RW || y >= RH || seen.has(k) || occ.has(k) || solid[at(ox + x, oy + y)]) continue; seen.add(k); q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); } return seen; };
   let ok = flood();
@@ -95,6 +98,7 @@ function genRegion(id, rx, ry) {
     }
     ok = flood(); const s = spots(), q = s[ri(0, s.length - 1)];
     npc({ key: 'f_' + id, text: B.f, name: pickOf2(['Traveller', 'Rambler', 'Local'], r), x: q[0], y: q[1], look: { seed: reg * 29 + 11 } });
+    if (B.village) for (const [nm, text] of B.village.say) { const s3 = spots().filter(([x, y]) => K(x, y) === GROUND && Math.hypot(x - CX, y - CY) < 10), c = s3[ri(0, s3.length - 1)]; if (c) npc({ key: 'v_' + nm, text, name: nm, x: c[0], y: c[1], look: { seed: text.length * 7 + nm.length } }); ok = flood(); }
     ok = flood();
     for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['bell', 'tonic', pickOf2(['tea', 'feast', 'bell'], r)][n], n: n ? 1 : 2 }); }
   }
@@ -102,10 +106,12 @@ function genRegion(id, rx, ry) {
 }
 const pickOf2 = (a, r) => a[Math.floor(r() * a.length)];
 
+const FOLKLOOK = { sprite: { ears: 1 }, goblin: { ears: 2, skin: '#98b64e' }, elf: { ears: 1, skin: '#8c7cb8', hair: '#dfe4f4' }, dwarf: { beard: '#d8a868' } };
 function genWorld() {
   WORLD.forEach((row, y) => row.forEach((id, x) => genRegion(id, x, y)));
-  for (const n of npcs) FOLK[n.key] = n.look.seed ? personFrom(n.look.seed, n.look.scarf ? { scarf: n.look.scarf } : {}) : person({ pants: '#4a4458', ...n.look });
-  FOLK.player = person(PLAYER);
+  for (const n of npcs) FOLK[n.key] = n.look.seed ? personFrom(n.look.seed, { ...(n.look.scarf ? { scarf: n.look.scarf } : {}), ...(FOLKLOOK[BIOMES[n.region].village?.folk] || {}) }) : person({ pants: '#4a4458', ...n.look });
+  for (const k in HEROES) FOLK['hero_' + k] = heroSheet(k);
+  FOLK.classic = FOLK.player = person(PLAYER); // saves from before there were four characters keep the original look
 }
 
 // ---------- Ground painting: soft-edged masks so paths and water get organic, inked banks ----------
@@ -157,12 +163,12 @@ function paintRegion(rx, ry) {
   for (let y = ry * RH - 2; y < (ry + 1) * RH + 2; y++) for (const p of propRows[clamp(y, 0, WH - 1)]) {
     if (y < 0 || y >= WH) continue; const X = p.X * T - ox, Z = p.Z * T - oy; if (X < -90 || X > w + 90) continue; x2.fillStyle = id === 'caldera' || id === 'observatory' ? '#7a78ac' : '#7f9cc4';
     if (p.big === 4) { x2.beginPath(); x2.moveTo(X - 44, Z + 30); x2.lineTo(X + 44, Z + 30); x2.lineTo(X + 74, Z + 14); x2.lineTo(X + 74, Z - 22); x2.lineTo(X + 44, Z - 34); x2.lineTo(X - 44, Z - 10); x2.fill(); }
-    else { const s = p.big ? 40 : SHADE[p.img] || 9; x2.beginPath(); x2.ellipse(X + s * .32, Z + s * .18, s * 1.05, s * .72, .12, 0, 7); x2.fill(); if (s > 14) { x2.fillStyle = '#c0d0e4'; x2.beginPath(); x2.ellipse(X + s * .36, Z + s * .2, s * 1.25, s * .9, .12, 0, 7); x2.fill(); } }
+    else { const s = p.big === 2 ? 25 : p.big ? 40 : SHADE[p.img] || 9; x2.beginPath(); x2.ellipse(X + s * .32, Z + s * .18, s * 1.05, s * .72, .12, 0, 7); x2.fill(); if (s > 14) { x2.fillStyle = '#c0d0e4'; x2.beginPath(); x2.ellipse(X + s * .36, Z + s * .2, s * 1.25, s * .9, .12, 0, 7); x2.fill(); } }
   }
   x2.globalCompositeOperation = 'source-over';
   return { c, mask, w, h };
 }
-const SHADE = { tree: 20, blossom: 19, oldtree: 23, mosspine: 19, nightpine: 19, snowpine: 19, coffeetree: 17, palm: 20, puff: 17, giantflower: 14, peak: 17, moonrock: 14, hedge: 15, rampart: 15, shelf: 15, stall: 17, spire: 13, spire2: 15, topiary: 11, scrap: 15, crates: 14, cafetable: 17, camp: 12, sacks: 14 };
+const SHADE = { blackpine: 19, blackoak: 21, andpeak: 19, terrace: 17, llama: 12, flagpole: 9, cairn: 11, still: 14, tree: 20, blossom: 19, oldtree: 23, mosspine: 19, nightpine: 19, snowpine: 19, coffeetree: 17, palm: 20, puff: 17, giantflower: 14, peak: 17, moonrock: 14, hedge: 15, rampart: 15, shelf: 15, stall: 17, spire: 13, spire2: 15, topiary: 11, scrap: 15, crates: 14, cafetable: 17, camp: 12, sacks: 14 };
 const groundOf = (rx, ry) => { const k = rx + ',' + ry; if (!ground[k]) { const g = ground[k] = paintRegion(rx, ry); if (R3.ok) { g.gl = R3.upload(g.c, g.mask, g.w, g.h); g.mask = null; } else for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (kind[at(rx * RW + x, ry * RH + y)] === GRASS) g.c.getContext('2d').drawImage(IMG['g_' + WORLD[ry][rx]][(x * 7 + y * 3) % 3], x * T, y * T - 6); } return ground[k]; };
 
 // ---------- Roaming creatures ----------
@@ -217,7 +223,7 @@ function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is mi
   const vis = o => o.px > camx - 80 && o.px < camx + W + 60 && o.py > camy - 60 && o.py < camy + H + 80;
   const cover = (o, n = 1) => { for (let i = -(n - 1) / 2; i <= (n - 1) / 2; i++) { const X = o.x + Math.round(i), id = regionAt(o.x, o.y), g = IMG['g_' + id][1]; x.drawImage(g, 0, 15, T, 15, Math.round(o.px + i * T) - camx, Math.round(o.py) + 9 - camy, T, 15); } };
   for (const p of pickups) if (!save.got[p.key]) { const o = { px: p.x * T, py: p.y * T }; if (vis(o)) list.push({ y: o.py + 18, f: () => { x.drawImage(IMG.parcel, o.px + 3 - camx, o.py + 3 - camy); if ((t + p.x) % 2 < .5) mote(x, 'star', o.px + 18 - camx, o.py + 4 - camy, t); } }); }
-  const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 2 - camx, Math.round(o.py) - 7 - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
+  const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 12 - im.width / 2 - camx, Math.round(o.py) + 23 - im.height - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
   const gait = [0, 1, 0, 2];
   for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 8 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
   for (const r of roamers) if (vis(r)) list.push({ y: r.py + 21, f: () => {
@@ -250,6 +256,18 @@ const pal = {
   },
 };
 
+// ---------- Night: multiply the picture by a lightmap with soft pools of lamplight ----------
+const GLOW = { camp: [1, 3.6, '#ffdca0'], nightlamp: [1.3, 2.9, '#d8a8ff'], nightbloom: [.5, 1.5, '#8cb8f0'], crystal: [.6, 1.7, '#8cc0f0'], elfhouse: [.9, 2.5, '#c8a0f4'], elfhouse2: [.9, 2.5, '#a8a8fc'], elfhouse3: [.9, 2.5, '#d8a0e0'], m_nightpalace: [1.6, 5, '#c0a0f8'] };
+let lightmap = null; const halos = {};
+const halo = c => halos[c] ||= (() => { const h = canvas(64, 64), x = h.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, c); g.addColorStop(.45, c + '90'); g.addColorStop(1, c + '00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return h; })();
+function nightfall(x, W, H, k, lights, t) {
+  if (!lightmap || lightmap.width !== W || lightmap.height !== H) lightmap = canvas(W, H); const m = lightmap.getContext('2d'), v = [86, 88, 150].map(c => Math.round(255 + (c - 255) * k));
+  m.globalCompositeOperation = 'source-over'; m.globalAlpha = 1; m.fillStyle = `rgb(${v})`; m.fillRect(0, 0, W, H); m.globalCompositeOperation = 'lighter'; m.globalAlpha = .8 * k;
+  for (const [X, Y, r, c] of lights) { const q = r * (1 + Math.sin(t * 3 + X * .1) * .03); m.drawImage(halo(c), X - q, Y - q * .85, q * 2, q * 1.7); }
+  x.save(); x.globalCompositeOperation = 'multiply'; x.imageSmoothingEnabled = true; x.drawImage(lightmap, 0, 0, W, H); x.globalCompositeOperation = 'lighter'; // and a little bloom around real lamps
+  for (const [X, Y, r, c, lamp] of lights) if (lamp) { x.globalAlpha = .3 * k; x.drawImage(halo(c), X - r * .42, Y - r * .42, r * .84, r * .84); } x.restore();
+}
+
 // ---------- 2.5D scene ----------
 const VARIANT = { tree: ['tree', 'tree2'] }, tintCache = {}, fogOf = id => ({ c: R3.c01(BIOMES[id].sky[1]), a: 17, b: 26 });
 const tintFor = (x, z, k = .09) => { const n = (Math.imul(x * 73 | 0, 31) + Math.imul(z * 91 | 0, 17) >>> 0) % 97 / 97; return [1 - k + n * k * 1.6, 1 - k * .5 + n * k, 1 - k * .6 + (1 - n) * k]; };
@@ -261,9 +279,9 @@ const standing = (im, px, py, o = {}) => ({ im, x: px / T + .5, z: py / T + .66,
 function drawWorld3D(x, W, H, pl, t, dt, save) {
   const Q = Math.min(Game.Q, Game.cap), ux = pl.px / T + .5, uz = pl.py / T + .5, half = W / T * .5, here = regionAt(pl.x, pl.y), fog = fogOf(here), gait = [0, 1, 0, 2]; outer ||= outerRing();
   const cam = R3.aim(W, H, { x: clamp(ux, half * .8, WW - half * .8), y: .45, z: clamp(uz - .2, 5, WH - 3.5), D: 15, p: .86, foc: 15 * T });
-  const zFar = R3.unproject(W / 2, 0)[1] - 1.5, zNear = R3.unproject(W / 2, H)[1] + 3.2, sees3 = (X, Z, m = 2.4) => { if (Z < zFar || Z > zNear) return false; const d = cam.s * cam.ey - cam.c * (Z - cam.ez); return Math.abs(X - cam.ex) < W / 2 / cam.foc * d + m; };
+  const smokes = [], glows = [], zFar = R3.unproject(W / 2, 0)[1] - 1.5, zNear = R3.unproject(W / 2, H)[1] + 3.2, sees3 = (X, Z, m = 2.4) => { if (Z < zFar || Z > zNear) return false; const d = cam.s * cam.ey - cam.c * (Z - cam.ez); return Math.abs(X - cam.ex) < W / 2 / cam.foc * d + m; };
   for (let y = Math.max(0, Math.floor(zFar)); y <= Math.min(WH - 1, Math.ceil(zNear)); y++) {
-    for (const p of propRows[y]) { if (!sees3(p.X, p.Z, p.big ? 4 : 2)) continue; if (p.stone) { R3.put(save.sigils[p.stone] ? 'stone1' : 'stone0', p.X, 0, p.Z); continue; } const v = VARIANT[p.img], n = v ? v[(p.x + y) % v.length] : p.img; R3.put(n, p.X, p.up ? R3.PH : 0, p.Z, p.big || p.img === 'camp' || p.img === 'sign' ? 1 : .94 + (p.x * 7 + y * 3) % 10 * .02, p.big ? undefined : tintFor(p.X, p.Z)); if (p.img === 'm_windmill') R3.put('sails', p.X, 2.55, p.Z + 1.12); }
+    for (const p of propRows[y]) { if (!sees3(p.X, p.Z, p.big ? 4 : 2)) continue; if (p.stone) { R3.put(save.sigils[p.stone] ? 'stone1' : 'stone0', p.X, 0, p.Z); continue; } const v = VARIANT[p.img], n = v ? v[(p.x + y) % v.length] : p.img; R3.put(n, p.X, p.up ? R3.PH : 0, p.Z, p.big === 2 ? 1 : p.big || p.img === 'camp' || p.img === 'sign' ? 1 : .94 + (p.x * 7 + y * 3) % 10 * .02, p.big ? undefined : tintFor(p.X, p.Z)); const gl = GLOW[p.img]; if (gl) glows.push([p.X, gl[0], p.Z + (p.big ? .8 : 0), gl[1], gl[2], 1]); if (p.img === 'm_forge' || p.img.startsWith('gobhouse')) smokes.push([p.X, p.Z, p.big]); if (p.img === 'm_windmill') R3.put('sails', p.X, 2.55, p.Z + 1.12); }
     for (let X = Math.max(0, Math.floor(cam.ex - 24)); X < Math.min(WW, cam.ex + 24); X++) if (kind[at(X, y)] === GRASS && sees3(X + .5, y + .5, 1)) { const id = regionAt(X, y), c = tintCache[id] ||= [R3.c01(BIOMES[id].t[2]).map(v => v * 1.02), BIOMES[id].t[3].map(R3.c01)], k = .94 + (X * 5 + y * 3) % 4 * .03; R3.put('grass', X + .5, 0, y + .5, 1, c[0].map(v => v * k)); if ((X * 7 + y * 5) % 3 === 0) R3.put('tips', X + .5, 0, y + .5, 1, c[1][(X + y * 3) % c[1].length]); }
   }
   for (const o of outer) if (sees3(o.x, o.z)) R3.put(VARIANT[o.n]?.[0] || o.n, o.x, R3.PH, o.z, o.s, tintFor(o.x, o.z));
@@ -285,10 +303,13 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   R3.blend(true); for (const o of cards) if (!o.none) R3.disc(o.x, o.z - .04, o.r, o.r * .5, o.lift ? .26 : .36);
   for (const p of propRows.slice(Math.max(0, Math.floor(zFar)), Math.ceil(zNear)).flat()) if (p.img === 'camp') for (const q of [1.9, 1.2]) R3.disc(p.X, p.Z + .1, q, q * .8, .16 + Math.sin(t * 5) * .03, [1, .86, .45]);
   R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, 0, 0, W, H);
+  const dusk = BIOMES[here].night ? 1 : 0; Game.dusk += clamp(dusk - Game.dusk, -dt * .8, dt * .8); if (dt > 0 && Game.fresh) { Game.dusk = dusk; Game.fresh = false; }
+  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); if (pal.on) glows.push([pal.x, .7, pal.z, 1.9, '#8c84a8']); for (const r of beasts) glows.push([r.px / T + .5, .8, r.py / T + .5, 1.7, '#7c74a0']); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
 
   const over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
   for (const n of npcs) { const X = n.px / T + .5, Z = n.py / T + .6; if (!sees3(X, Z)) continue; if (n.alert > 0) over(X, 2, Z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 6, b - 12, 12, 16); x.fillStyle = CREAM; x.fillRect(a - 5, b - 11, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(a - 1, b - 9, 2, 6); x.fillRect(a - 1, b - 1, 2, 2); }); else if (n.warden && !save.sigils[n.warden]) over(X, 1.95 + Math.sin(t * 3) * .07, Z, (a, b) => mote(x, 'star', a, b, t, 1)); }
   for (const p of pickups) if (!save.got[p.key] && (t + p.x) % 2 < .5 && sees3(p.x, p.y)) over(p.x + .8, .6, p.y + .5, (a, b) => mote(x, 'star', a, b, t));
+  for (const [X, Z, b] of smokes) for (let i = 0; i < 3; i++) { const q = (t * .35 + i / 3 + X * .37) % 1; over(X + (b === 4 ? -1.3 : .45) + q * .5, (b === 4 ? 3.9 : 2.1) + q * 1.5, Z - .4, (a, c) => { x.globalAlpha = .55 * (1 - q); x.fillStyle = '#e8dcd8'; const r = 2 + q * 5 | 0; x.fillRect(a - r, c - r, r * 2, r * 2 - 1); x.fillRect(a - r + 1, c - r - 1, r * 2 - 2, r * 2 + 1); x.globalAlpha = 1; }); }
   if (pal.on && pal.heart > 0) over(pal.x, SPR[pal.sp].height * .8 / T * .9 + 1.6 - pal.heart * .3, pal.z, (a, b) => mote(x, 'heart', a, b, t, 1));
   drawMotes(x, W, H, BIOMES[here].fx, t, dt, pl.px, pl.py * .75);
 }

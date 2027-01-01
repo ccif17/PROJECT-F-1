@@ -288,7 +288,7 @@ class Model:
         bm = bmesh.new(); uv = bm.loops.layers.uv.new(); f = bm.faces.new([bm.verts.new(p) for p in (d, c, b, a)])
         for l, q in zip(f.loops, ((0, th), (tw, th), (tw, 0), (0, 0))): l[uv].uv = (min(q[0], tw - .01), min(q[1], th - .01))
         return s.add(bm, t, col, cb, **k)
-    def front(s, x, y, z, w, h, t, c='#ffffff', **k): return s.quad((x - w / 2, y + h, z), (x + w / 2, y + h, z), (x + w / 2, y, z), (x - w / 2, y, z), t, c, **k)
+    def front(s, x, y, z, w, h, t, c='#ffffff', cb=None, **k): return s.quad((x - w / 2, y + h, z), (x + w / 2, y + h, z), (x + w / 2, y, z), (x - w / 2, y, z), t, c, cb, **k)
     def gable(s, x, y, z, w, h, d, c, cb=None, t='shingle', over=.16, wall=None):
         """Roof with its ridge along x; each slope is a thick bevelled slab."""
         W, D = w / 2 + over, d / 2 + over; drop = h * over / (d / 2)

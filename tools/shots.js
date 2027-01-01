@@ -8,8 +8,7 @@ const { chromium } = require('playwright'), path = require('path'), [, , out = '
   try {
     const t0 = Date.now(); await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForSelector('.start'); await p.waitForTimeout(400);
     if (part === 'start') {
-      console.log('load ms', Date.now() - t0); await shot('title'); await key('z'); await p.waitForTimeout(1900); await shot('intro');
-      while (!await p.$('.starters')) await key('z'); await shot('starter'); while (await p.evaluate(() => Game.script)) await key('z');
+      console.log('load ms', Date.now() - t0); await shot('title'); await key('z'); await p.waitForSelector('.heroes'); for (const h of ['frodo', 'laszlo', 'taimal', 'smerz']) { await p.waitForTimeout(250); await shot('h_' + h); await key('ArrowRight'); } for (let i = 0; i < 20 && await p.evaluate(() => Game.mode !== 'world'); i++) await key('z', 1, 250); await p.waitForTimeout(1900); await shot('intro'); while (await p.evaluate(() => Game.script)) await key('z');
       console.log('party', await p.evaluate(() => JSON.stringify(Game.save.party)), 'stored', await p.evaluate(() => !!localStorage.getItem(KEY)));
     } else {
       await p.evaluate(() => { document.querySelector('.start').remove(); handlers.length = 0; $('#title').hidden = true; Game.mode = 'world'; SPEED = 20; Object.assign(Game.save, blank(), { started: true }); Game.save.party.push(newMon('shagroot', 12)); Game.place(...centre('hub').map((v, i) => v + (i ? 3 : 0))); });

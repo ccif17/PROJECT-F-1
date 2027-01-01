@@ -57,8 +57,8 @@ em { font-style: normal; font-size: max(.8em, 14px); } .good { color: #4f7328; }
 .panel.choice { inset: auto 2% calc(2% + 5.2em) auto; width: 9.5em; }
 .panel.cmd { inset: auto 1.2% 2% auto; width: 14.5em; height: 4.9em; padding: .3em .5em; justify-content: center; } .cmd .item { font-size: 1.1em; padding-block: .1em .2em; }
 .panel.moves { inset: auto 1.2% 2%; width: auto; } .moves header { position: absolute; right: -.18em; bottom: calc(100% + .1em); } .moves .note { min-height: 0; }
-.starters .item, .dex .item { flex-direction: column; justify-content: flex-start; gap: .15em; text-align: center; }
-.panel.starters { inset: 4% 0 auto; margin: auto; width: min(25em, 94%); }
+.heroes .item, .dex .item { flex-direction: column; justify-content: flex-start; gap: .15em; text-align: center; }
+.panel.heroes { inset: auto 0 2.5%; margin: auto; width: min(32em, 96%); } .face.hero { width: 3em; height: 3.2em; } .heroes .item { padding-block: .1em .2em; } .heroes .note { min-height: 2.6em; } .heroes small { font-size: max(.8em, 12px); line-height: 1; }
 #frame:has(.cmd) #dlg p { max-width: calc(100% - 13em); }
 .dex .item { padding-inline: .1em; } .dex .item strong { font-size: max(.82em, 13px); letter-spacing: 0; } .dex .face { width: 3.4em; height: 3.4em; } .dex .got strong { color: #4f7328; }
 .map .list { gap: 0; border: .18em solid var(--ink); }
