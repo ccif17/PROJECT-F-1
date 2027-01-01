@@ -12,7 +12,7 @@ Bout.draw = (x, W, H, t, dt) => {
   for (const k of ['foe', 'me']) {
     const s = Bout.side[k]; if (!s || !s.m || s.vis <= 0) continue; const D = DEX[s.m.sp], [cx, cy] = L[k], f = k === 'foe', X = cx + s.dx, bob = D.fly || D.swim ? -12 + Math.sin(t * 2.4 + (f ? 0 : 2)) * 4 : Math.sin(t * 2.6 + (f ? 1 : 0)) > .5 ? 2 : 0, Y = cy + s.dy + (D.fly || D.swim ? bob : 0) + 2;
     if (s.blink && (t * 20 | 0) % 2) continue;
-    if (s.vis === 1) shadow(x, X, cy, SPR[s.m.sp].width * .7);
+    if (s.vis === 1) shadow(x, X, cy, SPR[s.m.sp].width * (D.girth || 1) * .35 * Math.min(2, 118 / SPR[s.m.sp].height));
     x.save(); if (s.vis < 1) { x.translate(X, Y - 40); x.scale(s.vis, s.vis); x.translate(-X, -(Y - 40)); } if (s.sink) { x.beginPath(); x.rect(0, 0, W, cy + 4); x.clip(); }
     const squash = !(D.fly || D.swim) && bob ? 2 : 0, im = SPR[s.m.sp]; x.translate(Math.round(X), Math.round(Y + s.sink)); if (!f) x.scale(-1, 1); const K = Math.min(2, 118 / im.height) * (D.sz < .65 ? .85 : 1); x.drawImage(im, -im.width * K / 2, -im.height * K + squash, im.width * K, im.height * K - squash); x.restore();
   }

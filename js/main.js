@@ -216,7 +216,7 @@ function drawTitle(x, W, H, t, dt) {
   if (Game.preview) { document.body.style.setProperty('--land', '#2c2c44'); document.body.style.setProperty('--land2', '#26263c'); return drawExiles(x, W, H, t, dt); }
   const ids = WORLD.flat().filter(k => k !== 'hub'), id = ids[(t / 7 | 0) % ids.length]; drawArena(x, W, H, id, Math.round(H * .42), t);
   document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]);
-  const gap = 84, span = gap * TITLE_ROW.length, y = Math.round(H * .76); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 70, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); if (X > W + 60) return; shadow(x, X, y, SPR[k].width * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left); });
+  const gap = 84, span = gap * TITLE_ROW.length, y = Math.round(H * .76); TITLE_ROW.forEach((k, i) => { const X = ((i * gap + t * 20) % span) - 70, D = DEX[k], fl = D.fly || D.swim, left = ['bowlerfin', 'bubbird', 'quereel'].includes(k); if (X > W + 60) return; const s = Math.min(1, 62 / SPR[k].height); shadow(x, X, y, SPR[k].width * s * (D.girth || 1) * .34); drawCreature(x, k, X, y + 1 - (fl ? 8 + Math.sin(t * 2.5 + i) * 3 : Math.abs(Math.sin(t * 6 + i)) * 3), left, s); });
   drawMotes(x, W, H, BIOMES[id].fx, t, dt);
 }
 

@@ -149,7 +149,7 @@ const RARITY = {
 // sz: size in the world   hab: land | water | air | grass (hides in it)   mood: calm (runs) | wary (fights back) | wild (attacks)   roam: other lands it visits
 const WAYS = {
   bubbird: ['common', .62, 'land', 'calm', 'meadow hub wharf jungle coffee reef'],
-  shagroot: ['common', .98, 'grass', 'wary', 'jungle meadow hub castle coffee observatory wyrmridge springs'],
+  shagroot: ['common', .66, 'grass', 'wary', 'jungle meadow hub castle coffee observatory wyrmridge springs'],
   bowlerfin: ['common', .7, 'land', 'calm', 'reef springs hub archive bazaar'],
   tinwick: ['common', .72, 'land', 'wary', 'castle hub caldera bazaar archive wyrmridge observatory'],
   tomewing: ['uncommon', .62, 'air', 'wary', 'castle observatory hub wyrmridge caldera'],
@@ -164,6 +164,7 @@ const WAYS = {
   verdrake: ['legendary', 1.3, 'land', 'wild', 'caldera'],
 };
 for (const k in WAYS) { const [rar, sz, hab, mood, roam] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home: HOME[k], roam: roam.split(' ') }); }
+DEX.shagroot.girth = .68; // its floating lights are wider than it is
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
 const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
 /** Draw a species from a land's visitors, the rarer the less often. */

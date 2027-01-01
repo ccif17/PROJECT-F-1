@@ -102,6 +102,22 @@ def spirit(d, h):
     for x, y, c in ((9, 12, '#dc6a62'), (17, 15, '#f6cf5b'), (25, 11, '#fff6df'), (31, 16, '#dc6a62'), (14, 9, '#fff6df')): d.rectangle((x, h + y, x + 1, h + y + 1), fill=c)
 complete('verdrake', 25, dragon); complete('posybelle', 27, spirit)
 
+# Shagroot has a newer, more detailed design in a file of its own, drawn on a finer grid.
+def redesign(name, file, lo, hi, colours=28):
+    src = Image.open(ROOT / file).convert('RGBA'); alpha = np.asarray(src)[..., 3].astype(float); flat = Image.new('RGBA', src.size, 'white'); flat.alpha_composite(src); a = np.asarray(flat.convert('RGB')).astype(float); g = a.mean(2)
+    def best(d):  # the regular grid whose lines fall on the strongest edges
+        n = np.arange(len(d)) + 1; c = [(abs((d * np.exp(2j * np.pi * n / p)).sum()), p, np.angle((d * np.exp(2j * np.pi * n / p)).sum()) / 2 / np.pi * p) for p in np.arange(lo, hi, .005)]; return max(c)[1:]
+    (px, ox), (py, oy) = best(np.abs(np.diff(g, axis=1)).sum(0)), best(np.abs(np.diff(g, axis=0)).sum(1)); print(name, 'grid', round(px, 2), round(py, 2))
+    xs, ys = np.arange(ox % px, a.shape[1] - px, px), np.arange(oy % py, a.shape[0] - py, py); m = .28
+    small = np.array([[np.median(a[int(y + py * m):int(y + py * (1 - m)) + 1, int(x + px * m):int(x + px * (1 - m)) + 1].reshape(-1, 3), axis=0) for x in xs] for y in ys]); h, w, _ = small.shape
+    solid = np.array([[np.median(alpha[int(y + py * m):int(y + py * (1 - m)) + 1, int(x + px * m):int(x + px * (1 - m)) + 1]) for x in xs] for y in ys]) > 127; out = ~solid
+    near = lambda q: np.pad(q, 1)[:-2, 1:-1] | np.pad(q, 1)[2:, 1:-1] | np.pad(q, 1)[1:-1, :-2] | np.pad(q, 1)[1:-1, 2:]
+    for cy, cx in zip(*np.where(solid & ~near(solid))): out[cy, cx] = True  # lone specks
+    rim = near(out) & ~out; small[rim & (small.max(2) < 150)] = INK[:3]; small[(small.max(2) < 45) & ~out] = INK[:3]; gap = near(~out) & out & near(rim & (small.max(2) >= 150)); small[gap] = INK[:3]; out &= ~gap
+    q = np.asarray(Image.fromarray(small.clip(0, 255).astype('uint8')).quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=0).convert('RGB'))
+    im = Image.fromarray(np.dstack([q, ~out * 255]).astype('uint8')); im = im.crop(im.getbbox()); im.save(ROOT / f'sprites/{name}.png'); print(name, im.size)
+redesign('shagroot', 'art/shagroot.webp', 7, 13)
+
 # The game reads the sprites from here, so it also works when index.html is opened straight from disk.
 import base64
 lines = [f"  {n}: 'data:image/png;base64,{base64.b64encode((ROOT / f'sprites/{n}.png').read_bytes()).decode()}'" for n in BOXES]

@@ -7,7 +7,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 class Unit {
   constructor(m, team, x, z) {
     const D = DEX[m.sp]; Object.assign(this, { m, team, x, z, home: { x, z }, D, mood: D.mood, lurk: D.hab === 'grass', state: 'idle', face: Math.random() < .5, ph: Math.random() * 9, t: Math.random() * 2, alert: 0, pop: 0, rest: 0, kx: 0, kz: 0, go: null, hidden: false });
-    this.size = D.sz * (m.alpha ? 1.35 : 1); this.r = clamp(SPR[m.sp].width * this.size / T * .3, .28, 1.1); this.tall = SPR[m.sp].height * this.size / T;
+    this.size = D.sz * (m.alpha ? 1.35 : 1); this.r = clamp(SPR[m.sp].width * (D.girth || 1) * this.size / T * .3, .28, 1.1); this.tall = SPR[m.sp].height * this.size / T;
   }
   get walk() { return .7 + this.D.st[3] / 130; }
   get run() { return 2.5 + this.D.st[3] / 38; }
