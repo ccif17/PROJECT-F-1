@@ -68,6 +68,7 @@ function bindPad() {
 
 // ---------- Shared bits of markup ----------
 const chip = t => `<span class="chip" style="--c:${TYPES[t].c}">${t}</span>`;
+const rchip = sp => `<span class="chip" style="--c:${RAR(sp).c}">${RAR(sp).n}</span>`;
 const bar = m => { const f = m.hp / maxHp(m); return `<span class="bar"><i class="${f > .5 ? '' : f > .2 ? 'mid' : 'low'}" style="width:${f * 100}%"></i></span>`; };
 const face = (sp, cls = '') => `<span class="face ${cls}"><img src="${SPRITE_DATA[sp]}" alt="" draggable="false"></span>`;
 const monRow = m => `${face(m.sp, m.hp ? '' : 'out')}<span class="grow"><span class="row"><strong>${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp ? m.hp + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${Life.unitOf(m) ? 'Out with you' : ''}</span></span></span>`;

@@ -3,13 +3,22 @@
 A free-roaming creature adventure in the browser, in 2.5D pixel art. Play at
 https://ccif17.github.io/PROJECT-F-1/ or open `index.html`. There is nothing to install or build.
 
-Wander fifteen lands where 73 kinds of creature go about their day: herds graze, fish and hippos keep to the
-water, birds circle, and some things wait in the tall grass. Some run from you, some only fight back, and some
-attack on sight. The creatures you carry can be let out to roam beside you, and they defend you in live,
-free-moving fights. Wear a wild one down and throw it a Friend Bell to bring it along. Rivals and Wardens let
-their own teams loose on yours in the same way.
+Wander fifteen lands where fourteen kinds of creature go about their day. Some run from you, some only fight
+back, some attack on sight, and some wait in the tall grass. The creatures you carry can be let out to roam
+beside you, and they defend you in live, free-moving fights. Wear a wild one down and throw it a Friend Bell to
+bring it along. Rivals and Wardens let their own teams loose on yours in the same way.
 
-Fourteen of the creatures come from `art/creature-sheet.jpg`; the other 59 are drawn in `js/critters.js`.
+Rarity decides how many there are and how far they roam:
+
+| Rarity | Creatures |
+| --- | --- |
+| Common | Bubbird, Shagroot, Bowlerfin, Tinwick |
+| Uncommon | Tomewing, Baristowl, Bloomonitor, Quereel |
+| Rare | Grumbeard, Clawnival, Posybelle |
+| Epic | Umbrasol, Regalion |
+| Legendary | Verdrake |
+
+All the creatures come from `art/creature-sheet.jpg`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
 
 You choose one of four characters, and each begins in a different corner of the map:
 Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszlo the dwarf merchant
@@ -37,8 +46,7 @@ Progress saves in the browser.
 
 ## Code
 
-- `js/data.js` types, moves, the 14 signature creatures, lands, characters, items. Start here to rename or rebalance.
-- `js/critters.js` the other 59 creatures: habitat, temper, stats and art
+- `js/data.js` types, moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
 - `js/life.js` the live simulation: wandering, herds, ambushes, companions, fights, catching, duels
 - `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries)
 - `js/art.js` people, particles and the flat 2D fallback. `js/stage.js` title and character-select scenes

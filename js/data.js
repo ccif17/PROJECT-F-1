@@ -137,6 +137,38 @@ const WORLD = [
 ];
 const HOME = Object.fromEntries(Object.entries(BIOMES).filter(([, b]) => b.sp).map(([k, b]) => [b.sp, k]));
 
+// ---------- Rarity: how many there are, how far they roam, how hard they are to win over ----------
+// home: how many live in their own land   w: weight when other lands draw visitors   lv: extra levels   shy: harder to catch
+const RARITY = {
+  common: { n: 'Common', c: '#7f8a5c', home: [5, 7], w: 60, lv: 0, shy: 0, worth: 1 },
+  uncommon: { n: 'Uncommon', c: '#3f8f5c', home: [3, 4], w: 26, lv: 0, shy: .06, worth: 1.3 },
+  rare: { n: 'Rare', c: '#3f78c0', home: [2, 2], w: 8, lv: 1, shy: .14, worth: 1.8 },
+  epic: { n: 'Epic', c: '#8a52b8', home: [1, 1], w: 2, lv: 2, shy: .22, worth: 2.6 },
+  legendary: { n: 'Legendary', c: '#d08a20', home: [.35, .35], w: .4, lv: 4, shy: .32, worth: 5 }, // below 1: the chance that one is there at all
+};
+// sz: size in the world   hab: land | water | air | grass (hides in it)   mood: calm (runs) | wary (fights back) | wild (attacks)   roam: other lands it visits
+const WAYS = {
+  bubbird: ['common', .62, 'land', 'calm', 'meadow hub wharf jungle coffee reef'],
+  shagroot: ['common', .98, 'grass', 'wary', 'jungle meadow hub castle coffee observatory wyrmridge springs'],
+  bowlerfin: ['common', .7, 'land', 'calm', 'reef springs hub archive bazaar'],
+  tinwick: ['common', .72, 'land', 'wary', 'castle hub caldera bazaar archive wyrmridge observatory'],
+  tomewing: ['uncommon', .62, 'air', 'wary', 'castle observatory hub wyrmridge caldera'],
+  baristowl: ['uncommon', .66, 'land', 'calm', 'woods observatory bazaar archive rustworks wyrmridge'],
+  bloomonitor: ['uncommon', 1.08, 'land', 'wild', 'woods meadow springs coffee'],
+  quereel: ['uncommon', .9, 'water', 'wary', 'wharf springs jungle meadow woods'],
+  grumbeard: ['rare', .7, 'land', 'wary', 'wyrmridge archive castle'],
+  clawnival: ['rare', 1, 'land', 'wild', 'rustworks caldera wharf'],
+  posybelle: ['rare', .68, 'land', 'calm', 'woods jungle springs'],
+  umbrasol: ['epic', .74, 'air', 'wild', 'rustworks observatory'],
+  regalion: ['epic', .86, 'land', 'wary', 'archive bazaar'],
+  verdrake: ['legendary', 1.3, 'land', 'wild', 'caldera'],
+};
+for (const k in WAYS) { const [rar, sz, hab, mood, roam] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home: HOME[k], roam: roam.split(' ') }); }
+const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
+const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
+/** Draw a species from a land's visitors, the rarer the less often. */
+const visitor = (id, pool = FAUNA[id].filter(k => DEX[k].home !== id)) => { let r = Math.random() * pool.reduce((a, k) => a + RAR(k).w, 0); return pool.find(k => (r -= RAR(k).w) < 0) || pool[0]; };
+
 // ---------- Playable characters: one for each corner of the map ----------
 const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, what it does]
   frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'south-west', d: 'Wanderer and lute player from the mushroom village.',
