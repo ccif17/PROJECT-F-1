@@ -51,7 +51,7 @@ function movePlayer(dt) {
 function arrived() {
   const S = Game.save, p = pickups.find(q => !S.got[q.key] && Math.hypot(q.x + .5 - pl.X, q.y + .5 - pl.Z) < .75);
   if (p) { const n = p.n + (playing('smerz') && Math.random() < .5 ? 1 : 0); S.got[p.key] = 1; S.bag[p.item] += n; Sound.fx('item'); Life.feed(`Found ${n > 1 ? n : 'a'} ${ITEMS[p.item].n}${n > 1 ? 's' : ''}!${n > p.n ? ' One more than it should hold.' : ''}`); }
-  if (Game.script || Life.duel || Life.heat > 0) return; for (const n of npcs) if (n.trainer && !S.beaten[n.key]) { const d = Math.hypot(n.X - pl.X, n.Z - pl.Z); if (n.wait && d > 9) n.wait = false; if (!n.wait && d < 3.9 && S.party.some(m => m.hp > 0)) { challenge(n); return; } }
+  if (Game.script || Life.duel || Life.heat > 0 || S.party.length < 2 || Life.lit(pl.X, pl.Z, 5.5)) return; for (const n of npcs) if (n.trainer && !S.beaten[n.key]) { const d = Math.hypot(n.X - pl.X, n.Z - pl.Z); if (n.wait && d > 9) n.wait = false; if (!n.wait && d < 3.9 && S.party.some(m => m.hp > 0)) { challenge(n); return; } }
 }
 /** What the action key would do here: {label, go}. */
 function nearby() {
@@ -74,9 +74,9 @@ const faceMe = n => { const dx = pl.X - n.X, dz = pl.Z - n.Z; n.dir = Math.abs(d
 const lv0 = () => 2 * sigils(), wildLv = () => Math.max(2, 3 + lv0() + rnd(3) - 1);
 function talk(n) { faceMe(n); Sound.fx('blip'); if (n.warden) return wardenTalk(n); if (n.trainer && !Game.save.beaten[n.key]) return challenge(n); return Game.run(async () => { if (n.trainer) await UI.say(n.line[2], { name: n.name }); else if (n.text) await UI.say(n.text, { name: n.name }); else await TALK[n.key](n); }); }
 async function challenge(n) {
-  if (Life.duel || n.wait) return; n.wait = true; const id = n.trainer, L = 3 + lv0(), wild = NATIVES[id].filter(k => !DEX[k].main), main = BIOMES[id].sp;
+  if (Life.duel) return; n.wait = true; const id = n.trainer, L = 3 + lv0(), wild = NATIVES[id].filter(k => !DEX[k].main), main = BIOMES[id].sp;
   const ok = await Game.run(async () => { n.alert = 1; faceMe(n); Sound.fx('alert'); await wait(500); n.alert = 0; n.walking = true; const x0 = n.X, z0 = n.Z, dx = pl.X - x0, dz = pl.Z - z0, d = Math.hypot(dx, dz), go = Math.max(0, d - 2.3) / (d || 1); if (go > 0) await Fx.tween(go * d * 260, p => { const X = x0 + dx * go * p, Z = z0 + dz * go * p; if (standable(X, Z)) moveNpc(n, X, Z); }); n.walking = false; await UI.say(n.line[1], { name: n.name }); if (!Game.save.party.some(m => m.hp > 0)) { await UI.say('Oh. You have nobody left standing. Rest first, then come back.', { name: n.name }); return false; } return true; }); if (!ok) return;
-  const r = await Life.startDuel({ npc: n, mons: [newMon(wild[n.key.length % wild.length], L), newMon(wild[(n.key.length + 2) % wild.length], L), newMon(main, L + 1)], size: 2 });
+  const r = await Life.startDuel({ npc: n, mons: [newMon(wild[n.key.length % wild.length], L), ...(sigils() ? [newMon(wild[(n.key.length + 2) % wild.length], L)] : []), newMon(main, L + 1)], size: 2 });
   await Game.run(async () => { if (r === 'win') { Game.save.beaten[n.key] = 1; await UI.say(n.line[2], { name: n.name }); await prize(40 + lv0() * 8, n.name); } else await UI.say(r === 'left' ? 'Hey! Where are you going? I was winning!' : 'Good effort! Rest up, and find me again.', { name: n.name }); });
 }
 async function prize(g0, name) { const { g, item } = lucky(g0); Game.save.money += g; Sound.fx('item'); await UI.say(`${name} handed over ${g} buttons.${g > g0 ? ' Twice the usual. Lucky!' : ''}${item ? ` And a ${ITEMS[item].n}, for luck.` : ''}`); if (item) Game.save.bag[item]++; }
