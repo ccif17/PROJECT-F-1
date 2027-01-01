@@ -1,0 +1,123 @@
+'use strict';
+// Turn-based bouts. The script is one async function; the canvas just draws whatever state it is in.
+const Bout = { on: false, side: {}, parts: [], shake: 0, bell: null };
+const stageMul = s => s >= 0 ? (2 + s) / 2 : 2 / (2 - s);
+function platform(x, B, cx, cy, rx, ry) { const e = (r, s, dy, c) => { x.fillStyle = c; for (let j = -s; j <= s; j += 2) { const w = Math.round(r * Math.sqrt(Math.max(0, 1 - (j / s) ** 2)) / 2) * 2; x.fillRect(cx - w, cy + j + dy, w * 2, 2); } }; e(rx + 2, ry + 2, 4, INK); e(rx, ry, 4, B.p[1]); e(rx, ry, 0, B.p[0]); e(rx - 14, ry - 6, 0, B.p[1]); e(rx - 18, ry - 8, 0, B.p[0]); }
+
+Bout.layout = (W, H) => { const ui = Math.min(H * .34, $('#dlg').offsetHeight / (Game.unit || 1) || 70), f = H - ui; return { foe: [Math.round(W * .74), Math.round(f * .66)], me: [Math.round(W * .25), Math.round(f + 8)], hz: Math.round(f * .36), f }; };
+Bout.draw = (x, W, H, t, dt) => {
+  Bout.shake = Math.max(0, Bout.shake - dt * 24);
+  const L = Bout.layout(W, H), B = BIOMES[Bout.where], sx = Bout.shake ? Math.round(Math.sin(t * 70) * Bout.shake) : 0; x.save(); x.translate(sx, 0);
+  const at3 = drawArena(x, W, H, Bout.where, L.hz, t, [L.foe, [L.me[0], L.me[1] - 4]]); if (at3) { L.foe = at3[0]; L.me = [at3[1][0], at3[1][1] + 4]; } else { platform(x, B, ...L.foe, 66, 16); platform(x, B, L.me[0], L.me[1] - 4, 84, 18); }
+  for (const k of ['foe', 'me']) {
+    const s = Bout.side[k]; if (!s || !s.m || s.vis <= 0) continue; const D = DEX[s.m.sp], [cx, cy] = L[k], f = k === 'foe', X = cx + s.dx, bob = D.fly || D.swim ? -12 + Math.sin(t * 2.4 + (f ? 0 : 2)) * 4 : Math.sin(t * 2.6 + (f ? 1 : 0)) > .5 ? 2 : 0, Y = cy + s.dy + (D.fly || D.swim ? bob : 0) + 2;
+    if (s.blink && (t * 20 | 0) % 2) continue;
+    if (s.vis === 1) shadow(x, X, cy, SPR[s.m.sp].width * .7);
+    x.save(); if (s.vis < 1) { x.translate(X, Y - 40); x.scale(s.vis, s.vis); x.translate(-X, -(Y - 40)); } if (s.sink) { x.beginPath(); x.rect(0, 0, W, cy + 4); x.clip(); }
+    const squash = !(D.fly || D.swim) && bob ? 2 : 0, im = SPR[s.m.sp]; x.translate(Math.round(X), Math.round(Y + s.sink)); if (!f) x.scale(-1, 1); const K = Math.min(2, 118 / im.height) * (D.sz < .65 ? .85 : 1); x.drawImage(im, -im.width * K / 2, -im.height * K + squash, im.width * K, im.height * K - squash); x.restore();
+  }
+  for (const p of Bout.parts) { p.t += dt; if (p.t < 0) continue; const q = Math.min(1, p.t / p.d); mote(x, p.k, p.x + (p.X - p.x) * q, p.y + (p.Y - p.y) * q - Math.sin(q * Math.PI) * p.arc, t + p.x, 2); } Bout.parts = Bout.parts.filter(p => p.t < p.d);
+  if (Bout.bell) { const b = Bout.bell, r = (c, a, d, w, h) => { x.fillStyle = c; x.fillRect(Math.round(b.x + Math.sin(b.a || 0) * 4) + a, Math.round(b.y) + d, w, h); }; r(INK, -9, -12, 18, 22); r('#e0b04e', -7, -8, 14, 14); r('#fbe8a0', -7, -8, 4, 12); r('#e0b04e', -9, 4, 18, 4); r(INK, -2, 8, 4, 4); r('#bd4453', -3, -14, 6, 4); }
+  x.restore(); drawMotes(x, W, H, B.fx, t, dt);
+};
+Bout.burst = (k, kind, n = 12) => { const L = Bout.layout(Game.W, Game.H), [x, y] = L[k]; for (let i = 0; i < n; i++) { const a = i / n * 6.3; Bout.parts.push({ k: kind, x, y: y - 46, X: x + Math.cos(a) * 60, Y: y - 46 + Math.sin(a) * 46, t: 0, d: .45 / SPEED, arc: 0 }); } };
+
+function boutHud() {
+  for (const k of ['foe', 'me']) {
+    const e = $('#' + k + 'box'), s = Bout.side[k]; if (!s || !s.m || !s.shown) { e.hidden = true; continue; } const m = s.m; e.hidden = false;
+    e.innerHTML = `<span class="row"><strong>${m.alpha ? 'Alpha ' : ''}${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${k === 'me' ? m.hp + ' / ' + maxHp(m) : Game.save.caught[m.sp] && Bout.wild ? 'Befriended' : Bout.wild ? RAR(m.sp).n : ''}</span><span>${ST[m.st] || ''}</span>${chip(DEX[m.sp].t)}</span>${k === 'me' ? `<span class="xp"><i style="width:${m.xp / xpNeed(m.lv) * 100}%"></i></span>` : ''}`;
+  }
+}
+async function setHp(s, v) { const from = s.m.hp, to = clamp(Math.round(v), 0, maxHp(s.m)); await Fx.tween(320, p => { s.m.hp = Math.round(from + (to - from) * p); boutHud(); }); s.m.hp = to; }
+
+/** A turn-based bout. lead: who steps up first. Resolves to win, lose, run or caught. */
+async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }) {
+  const S = Game.save, say = (t, o = {}) => UI.say(t, { keep: true, auto: 520, ...o }), party = S.party, mk = m => ({ m, dx: 0, dy: 0, vis: 1, sink: 0, mod: { atk: 0, def: 0, spd: 0 }, shown: false });
+  const label = s => s === Bout.side.me ? DEX[s.m.sp].n : (wild ? 'The wild ' : name + '\'s ') + DEX[s.m.sp].n;
+  Sound.fx('enter'); document.querySelectorAll('.toast').forEach(e => e.remove()); await Fx.tween(450, p => { Fx.wipe = p; });
+  Object.assign(Bout, { on: true, where, wild, parts: [], bell: null }); document.body.classList.add('bouting'); Sound.play(song || 'battle');
+  const queue = [...foes], me = Bout.side.me = mk(null), foe = Bout.side.foe = mk(queue.shift()); foe.dx = 260; S.seen[foe.m.sp] = 1;
+  $('#dlg').hidden = false; $('#dlg p').textContent = ''; $('#dlg b').hidden = true;
+  Fx.tween(450, p => { Fx.wipe = 1 - p; });
+  const arrive = async s => { const d = s === foe ? 260 : -260; s.vis = 1; s.sink = 0; await Fx.tween(480, p => { s.dx = d * (1 - p) ** 2; }); s.shown = true; boutHud(); };
+  if (intro) await UI.say(intro, { name, keep: true });
+  const used = new Set();
+  const send = async m => { Object.assign(me, mk(m)); used.add(m); await Promise.all([arrive(me), say(pickOf([`${DEX[m.sp].n}, you're up!`, `Go on, ${DEX[m.sp].n}!`]))]); };
+  await Promise.all([arrive(foe), say(wild ? `A wild ${DEX[foe.m.sp].n} wandered up!` : `${name} sent out ${DEX[foe.m.sp].n}!`, { auto: 700 })]);
+  for (const m of party) m.hp = Math.ceil(m.hp); await send(lead && lead.hp > 0 ? lead : party.find(m => m.hp > 0));
+
+  const hit = async (a, d, id) => {
+    const [n, t, pow, acc, fx] = MOVES[id], f = a === foe ? 'foe' : 'me', g = a === foe ? 'me' : 'foe', dir = a === foe ? -1 : 1;
+    if (a.m.st === 'daze') { if (Math.random() < .3) { await say(`${label(a)} is too dazed to move.`); return; } if (Math.random() < .35) { a.m.st = ''; boutHud(); await say(`${label(a)} shook off the daze.`); } }
+    await say(`${label(a)} used ${n}!`, { auto: 260 });
+    await Fx.tween(130, p => { a.dx = dir * 26 * p; a.dy = -Math.sin(p * Math.PI) * 10; }); Fx.tween(200, p => { a.dx = dir * 26 * (1 - p); });
+    if (Math.random() * 100 >= acc) { await say('It missed.'); return; }
+    let dealt = 0;
+    if (pow) {
+      const L = Bout.layout(Game.W, Game.H), [x0, y0] = L[f], [x1, y1] = L[g]; Sound.fx('cast');
+      for (let i = 0; i < 14; i++) Bout.parts.push({ k: TYPEFX[t], x: x0 + rnd(40) - 20, y: y0 - 40 - rnd(40), X: x1 + rnd(60) - 30, Y: y1 - 20 - rnd(60), t: -i * .022 / SPEED, d: .38 / SPEED, arc: 30 });
+      await wait(420);
+      const e = effect(t, DEX[d.m.sp].t), crit = Math.random() < .06;
+      dealt = ((2 * a.m.lv / 5 + 2) * pow * stat(a.m, 1) * stageMul(a.mod.atk) / (stat(d.m, 2) * stageMul(d.mod.def)) / 50 + 2) * (t === DEX[a.m.sp].t ? 1.25 : 1) * e * (crit ? 1.5 : 1) * (.86 + Math.random() * .14);
+      dealt = Math.min(d.m.hp, Math.max(1, Math.round(dealt))); Sound.fx(e > 1 ? 'big' : e < 1 ? 'weak' : 'hit'); Bout.shake = e > 1 ? 7 : 3; d.blink = true; Bout.burst(g, TYPEFX[t], e > 1 ? 14 : 7);
+      await setHp(d, d.m.hp - dealt); await wait(120); d.blink = false;
+      if (crit) await say('Right on the nose!'); if (e > 1) await say('That was strong against it!'); if (e < 1) await say('It barely noticed.');
+    }
+    if (fx) {
+      const [k, v, q] = fx.split(':');
+      if (k === 'foe' || k === 'self') { const s = k === 'foe' ? d : a; if (s.m.hp > 0) { const old = s.mod[v]; s.mod[v] = clamp(old + +q, -4, 4); Sound.fx(+q > 0 ? 'level' : 'weak'); Bout.burst(s === foe ? 'foe' : 'me', +q > 0 ? 'star' : 'steam', 8); await say(old === s.mod[v] ? 'Nothing more could change.' : `${label(s)}'s ${{ atk: 'Might', def: 'Guard', spd: 'Speed' }[v]} ${+q > 0 ? 'rose' : 'fell'}${Math.abs(q) > 1 ? ' sharply' : ''}.`); } }
+      if (k === 'heal') { if (a.m.hp === maxHp(a.m)) await say('It was already in fine shape.'); else { Sound.fx('heal'); Bout.burst(f, 'star', 10); await setHp(a, a.m.hp + maxHp(a.m) * v); await say(`${label(a)} feels better.`); } }
+      if (k === 'drain' && dealt && a.m.hp < maxHp(a.m)) { Sound.fx('heal'); await setHp(a, a.m.hp + Math.max(1, dealt * v)); }
+      if ((k === 'scorch' || k === 'daze') && d.m.hp > 0 && !d.m.st && Math.random() < v && !(k === 'scorch' && DEX[d.m.sp].t === 'Ember')) { d.m.st = k; boutHud(); await say(`${label(d)} was ${ST[k].toLowerCase()}!`); }
+    }
+  };
+  const faint = async s => { s.shown = false; Sound.fx('out'); await Fx.tween(480, p => { s.sink = 130 * p; }); s.vis = 0; boutHud(); await say(`${label(s)} is tuckered out.`); };
+  const reward = async () => {
+    for (const m of party) {
+      if (m.hp <= 0) continue; const base = (wild ? 7 + RAR(foe.m.sp).worth * 1.5 : 11) * foe.m.lv * clamp((foe.m.lv / m.lv) ** 1.6, .25, 2.2), g = Math.round(base * (used.has(m) ? 1 : .55)); m.xp += g; if (m === me.m) await say(`${DEX[m.sp].n} gained ${g} experience.`);
+      while (m.xp >= xpNeed(m.lv) && m.lv < 50) { m.xp -= xpNeed(m.lv); const h = maxHp(m); m.lv++; m.hp += maxHp(m) - h; boutHud(); Sound.fx('level'); await say(`${DEX[m.sp].n} grew to level ${m.lv}!`, { auto: 700 }); const i = LEARN.indexOf(m.lv); if (i > 1) await UI.say(`${DEX[m.sp].n} learned ${MOVES[DEX[m.sp].m[i]][0]}!`, { keep: true }); } boutHud();
+    }
+  };
+  const swapTo = async force => {
+    for (;;) { const i = await pickMon(force ? 'Who goes next?' : 'Switch to', m => m.hp > 0 && m !== me.m, !force); if (i < 0) return false; if (!force) { me.shown = false; boutHud(); await say(`${DEX[me.m.sp].n}, take a break.`); await Fx.tween(260, p => { me.dx = -260 * p; }); } await send(party[i]); return true; }
+  };
+  const foeMove = () => {
+    const ms = movesOf(foe.m), sc = ms.map(id => { const [, t, p, a, fx] = MOVES[id]; if (!p) return fx.startsWith('heal') ? (foe.m.hp < maxHp(foe.m) * .45 ? 75 : 0) : Object.values(foe.mod).concat(Object.values(me.mod)).some(Boolean) ? 6 : 26; return p * a / 100 * effect(t, DEX[me.m.sp].t) * (t === DEX[foe.m.sp].t ? 1.25 : 1) * .8; }).map(v => v ** (wild ? 1 : 1.8));
+    let r = Math.random() * sc.reduce((a, b) => a + b, 0); return ms.find((_, i) => (r -= sc[i]) < 0) || ms[0];
+  };
+  const ring = async () => {
+    S.bag.bell--; const L = Bout.layout(Game.W, Game.H), b = Bout.bell = { x: L.me[0], y: L.me[1] - 50, a: 0 }, [tx, ty] = L.foe; await say('You rang the Friend Bell.', { auto: 150 });
+    await Fx.tween(420, p => { b.x = L.me[0] + (tx - L.me[0]) * p; b.y = L.me[1] - 50 + (ty - 20 - L.me[1] + 50) * p - Math.sin(p * Math.PI) * 50; }); Bout.burst('foe', 'star', 12); await Fx.tween(260, p => { foe.vis = 1 - p; });
+    const frac = foe.m.hp / maxHp(foe.m), c = clamp((1 - .72 * frac) * .95 + (foe.m.st ? .12 : 0) + (S.caught[foe.m.sp] ? 0 : .06) - RAR(foe.m.sp).shy, .08, .97), ok = Math.random() < c, n = ok ? 3 : 1 + rnd(3);
+    for (let i = 0; i < n; i++) { Sound.fx('bell'); await Fx.tween(480, p => { b.a = Math.sin(p * 12) * (1 - p); }); await wait(140); }
+    if (ok) { Bout.bell = null; foe.shown = false; boutHud(); Sound.fx('join'); const fresh = !S.caught[foe.m.sp]; S.caught[foe.m.sp] = 1; await UI.say(`${DEX[foe.m.sp].n} decided to come along!`, { keep: true }); if (fresh) await UI.say(`Field Guide: ${DEX[foe.m.sp].d}`, { keep: true }); if (party.length < TEAM) party.push(foe.m); else { S.box.push(foe.m); await UI.say('Your team is full, so it is resting in your pack.', { keep: true }); } return true; }
+    Bout.bell = null; await Fx.tween(200, p => { foe.vis = p; }); await say(pickOf(['It thought about it, and said no.', 'So close! It came right back out.', 'It liked the bell. It likes the wild more.'])); return false;
+  };
+
+  let result = '', flee = 0;
+  while (!result) {
+    // player's choice
+    let act = null;
+    while (!act) {
+      $('#dlg p').textContent = `What will ${DEX[me.m.sp].n} do?`; $('#dlg b').hidden = true; $('#dlg i').hidden = true;
+      const c = await UI.pick({ items: [{ html: 'Fight' }, { html: 'Bag' }, { html: 'Party' }, { html: wild ? 'Run' : 'Run', off: !wild }], cols: 2, cancel: false, cls: 'cmd' });
+      if (c === 0) { const ms = movesOf(me.m), i = await UI.pick({ items: ms.map(id => ({ html: moveRow(id, foe.m) })), cols: 2, cls: 'moves', start: Bout.last && Bout.last[0] === me.m ? Bout.last[1] : 0, note: i => MOVES[ms[i]][5] }); if (i >= 0) { Bout.last = [me.m, i]; act = ['move', ms[i]]; } }
+      if (c === 1) { const k = await pickItem(true); if (k === 'bell') { if (!wild) await say(`You cannot invite ${name}'s Oddling.`); else act = ['bell']; } else if (k) { if (await applyItem(k, () => boutHud())) act = ['item']; } }
+      if (c === 2 && await swapTo(false)) act = ['swap'];
+      if (c === 3) { flee++; if (playing('taimal') || Math.random() < .5 + flee * .2 + (stat(me.m, 3) > stat(foe.m, 3) ? .3 : 0)) { await say(playing('taimal') ? 'A step into the shadows, and you were gone.' : 'You slipped away.'); result = 'run'; act = ['run']; } else { await say('It is still right there.'); act = ['wait']; } }
+    }
+    if (result) break;
+    if (act[0] === 'bell' && await ring()) { result = 'caught'; break; }
+    const foeId = foeMove(), fast = act[0] !== 'move' || stat(me.m, 3) * stageMul(me.mod.spd) >= stat(foe.m, 3) * stageMul(foe.mod.spd), order = act[0] === 'move' ? (fast ? [me, foe] : [foe, me]) : [foe];
+    for (const a of order) { if (a.m.hp <= 0) continue; const d = a === me ? foe : me; if (d.m.hp <= 0) continue; await hit(a, d, a === me ? act[1] : foeId); }
+    for (const s of [me, foe]) if (s.m.hp > 0 && s.m.st === 'scorch') { Bout.burst(s === foe ? 'foe' : 'me', 'flame', 6); await setHp(s, s.m.hp - Math.max(1, Math.floor(maxHp(s.m) / 12))); await say(`${label(s)} is smarting from the scorch.`); }
+    if (foe.m.hp <= 0) { await faint(foe); await reward(); if (queue.length) { const nx = queue.shift(); S.seen[nx.sp] = 1; Object.assign(foe, mk(nx)); foe.dx = 260; used.clear(); if (me.m.hp > 0) used.add(me.m); await Promise.all([arrive(foe), say(`${name} sent out ${DEX[nx.sp].n}!`, { auto: 700 })]); } else result = 'win'; }
+    if (me.m.hp <= 0) { await faint(me); if (!party.some(m => m.hp > 0)) { if (result !== 'win') result = 'lose'; } else if (!result) await swapTo(true); }
+  }
+  if (result === 'win' && !wild) { if (outro) await UI.say(outro, { name, keep: true }); }
+  if (result === 'win') { const base = prize || Math.round((6 + foe.m.lv * 2) * RAR(foe.m.sp).worth), { g, item } = lucky(base); S.money += g; Sound.fx('item'); await say(wild ? `You found ${g} buttons in the grass.${g > base ? ' Twice the usual. Lucky!' : ''}` : `${name} handed over ${g} buttons.${g > base ? ' Twice the usual. Lucky!' : ''}`, { auto: 800 }); if (item) { S.bag[item]++; Sound.fx('item'); await say(`And something rolled out: a ${ITEMS[item].n}!`, { auto: 800 }); } }
+  if (result === 'lose') await UI.say('Everyone is tuckered out. You carry them back to the last lantern...', { keep: true });
+  for (const m of party) if (m.st === 'daze') m.st = '';
+  await Fx.tween(350, p => { Fx.wipe = p; }); Bout.on = false; me.shown = foe.shown = false; boutHud(); UI.hush(); document.body.classList.remove('bouting'); Fx.tween(350, p => { Fx.wipe = 1 - p; });
+  return result;
+}

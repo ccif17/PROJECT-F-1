@@ -241,8 +241,7 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   for (const p of pickups) if (!save.got[p.key] && sees3(p.x, p.y)) R3.put('parcel', p.x + .5, Math.abs(Math.sin(t * 2 + p.x)) * .06, p.y + .5);
   const cards = [], beasts = []; for (const u of Life.units) if (!u.hidden && sees3(u.x, u.z, 3.5)) { beasts.push(u); cards.push(Life.card(u)); }
   for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
-  const hr = Life.hero; if (!(hr.calm < .55 && hr.inv > 0 && hr.roll <= 0 && (t * 18 | 0) % 3 === 0)) cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0, glow: hr.flash > 0 ? .7 : 0 }));
-  const sk = Game.shake > 0 ? Math.round(Math.sin(t * 80) * Game.shake) : 0; Game.shake = Math.max(0, Game.shake - dt * 20);
+  const hr = Life.hero; cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0 }));
 
   R3.begin(Q, fog.c); R3.flush(t, fog, [ux, uz + .1, 1], { sails: -t * .7 }); R3.planes(t, fog);
   for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) {
@@ -253,12 +252,10 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
     const col = [...R3.c01(B.g[1]), 1], e = (...q) => R3.plane(5, q, R3.PH, { col }); if (!ry) e(x0 - (rx ? 0 : 20), -16, x1 + (rx < 4 ? 0 : 20), 0); if (ry === 2 && !sea) e(x0 - (rx ? 0 : 20), WH, x1 + (rx < 4 ? 0 : 20), WH + 14); if (!rx) e(-20, z0, 0, z1); if (rx === 4) e(WW, z0, WW + 20, z1);
   }
   R3.blend(true); for (const o of cards) if (!o.none) R3.disc(o.x, o.z - .04, o.r, o.r * .5, o.lift > .3 ? .24 : .36);
-  const F = Life.focus, aimed = Life.target(); for (const u of beasts) { if (u === F || u === aimed) { const q = u.r + .35 + Math.sin(t * 6) * .05; R3.disc(u.x, u.z + .08, q, q * .62, .8, u.weak ? [1, .85, .3] : [1, .45, .4], .02); R3.disc(u.x, u.z + .08, q - .12, (q - .12) * .6, .55, [.2, .12, .2], .025); } if (u.wind > 0 && u.warn) { const w = u.warn, k = 1 - u.wind / w.T, c = u.team === 'mine' ? [.5, .9, 1] : [1, .3, .25]; R3.disc(w.x, w.z, w.R, w.R * .8, .22, c, .02); R3.disc(w.x, w.z, w.R * k, w.R * .8 * k, .4, c, .025); } }
-  for (const q of Life.blasts) { const k = q.t / .35, c = R3.c01(TYPES[q.ty].c).map(v => v * .5 + .5); R3.disc(q.x, q.z, q.R * (.5 + k * .6), q.R * .8 * (.5 + k * .6), .7 * (1 - k), c, .04); }
   for (const p of propRows.slice(Math.max(0, Math.floor(zFar)), Math.ceil(zNear)).flat()) if (p.img === 'camp') for (const q of [1.9, 1.2]) R3.disc(p.X, p.Z + .1, q, q * .8, .16 + Math.sin(t * 5) * .03, [1, .86, .45]);
-  R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, sk, 0, W, H);
+  R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, 0, 0, W, H);
   const dusk = BIOMES[here].night ? 1 : 0; Game.dusk += clamp(dusk - Game.dusk, -dt * .8, dt * .8); if (dt > 0 && Game.fresh) { Game.dusk = dusk; Game.fresh = false; }
-  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); for (const u of beasts) glows.push([u.x, .8, u.z, u.team === 'mine' ? 1.9 : 1.6, u.D.t === 'Ember' ? '#ffb070' : '#8078a4']); for (const q of Life.shots) glows.push([q.x, q.y, q.z, 1.4, '#ffe0b0', 1]); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
+  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); for (const u of beasts) glows.push([u.x, .8, u.z, u.team === 'mine' ? 1.9 : 1.6, u.D.t === 'Ember' ? '#ffb070' : '#8078a4']); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
 
   const over = Game.over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
   for (const n of npcs) { const X = n.px / T + .5, Z = n.py / T + .6; if (!sees3(X, Z)) continue; if (n.alert > 0) over(X, 2, Z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 6, b - 12, 12, 16); x.fillStyle = CREAM; x.fillRect(a - 5, b - 11, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(a - 1, b - 9, 2, 6); x.fillRect(a - 1, b - 1, 2, 2); }); else if (n.warden && !save.sigils[n.warden]) over(X, 1.95 + Math.sin(t * 3) * .07, Z, (a, b) => mote(x, 'star', a, b, t, 1)); }

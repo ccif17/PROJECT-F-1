@@ -3,10 +3,10 @@
 A free-roaming creature adventure in the browser, in 2.5D pixel art. Play at
 https://ccif17.github.io/PROJECT-F-1/ or open `index.html`. There is nothing to install or build.
 
-Wander fifteen lands where fourteen kinds of creature go about their day. Some run from you, some only fight
-back, some attack on sight, and some wait in the tall grass. The creatures you carry can be let out to roam
-beside you, and they defend you in live, free-moving fights. Wear a wild one down and throw it a Friend Bell to
-bring it along. Rivals and Wardens let their own teams loose on yours in the same way.
+Wander fifteen lands where fourteen kinds of creature go about their day. Some run from you, some mind their own
+business, some charge on sight, and some wait in the tall grass. The creatures you carry can be let out to roam
+beside you. When a hostile one reaches you, or a companion steps in its way, the meeting is settled in a
+turn-based bout. Wear a wild creature down and ring a Friend Bell to bring it along.
 
 Rarity decides how many there are and how far they roam:
 
@@ -25,7 +25,7 @@ Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszl
 (a mountain city of dwarves, Highmarket Peaks, Clawnival), Taimal the dark elf (Evernight Forest, where it is
 always night, Grumbeard) and Smerz the old goblin
 (forge and distillery town of Goblin Stillworks, Tinwick). Each has a passive: Frodo's lead creature has
-20 extra health, Laszlo pays 20% less, Taimal shakes off every pursuer by calling the team back, and Smerz finds better
+20 extra health, Laszlo pays 20% less, Taimal always gets away from wild creatures, and Smerz finds better
 rewards. The sprites follow the pen drawings in `art/heroes`. They are defined in `HEROES` in `js/data.js`.
 
 ## Controls
@@ -33,13 +33,13 @@ rewards. The sprites follow the pen drawings in `art/heroes`. They are defined i
 | | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move, run | WASD or arrows, hold Shift | Stick, push all the way |
-| Let out or call back a creature | 1 to 4, Q for everyone | Tap its picture |
-| Point out a creature | Click it, or C | Tap it |
-| Throw a Friend Bell | F | B |
-| Dodge | Space | A |
+| Let out or call back a creature | 1 to 6, Q for everyone | Tap its picture |
+| Challenge a wild creature | E nearby, or click it | A nearby, or tap it |
 | Talk, rest, pet | E | A |
+| Dodge | Space | B |
 | Tonic | R | Tap the bottle |
 | Menu, creatures, map | Esc, I, N | Menu button |
+| In a bout | Arrows, Enter, Esc, or click | Stick, A, B, or tap |
 | Sound | M | In the menu |
 
 Progress saves in the browser.
@@ -47,7 +47,7 @@ Progress saves in the browser.
 ## Code
 
 - `js/data.js` types, moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
-- `js/life.js` the live simulation: wandering, herds, ambushes, companions, fights, catching, duels
+- `js/life.js` the roaming world: wandering, herds, ambushes, pursuit, companions. `js/battle.js` turn-based bouts
 - `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries)
 - `js/art.js` people, particles and the flat 2D fallback. `js/stage.js` title and character-select scenes
 - `js/main.js` the player, rivals and Wardens, story, menus and game loop. `js/ui.js` input and dialogue. `js/audio.js` sound

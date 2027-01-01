@@ -50,7 +50,7 @@ const UI = {
 };
 
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'a', KeyE: 'a', Enter: 'a', Space: 'a', KeyX: 'b', Escape: 'b', Backspace: 'b' }; // inside menus and dialogue
-const ACTS = { KeyE: 'act', KeyZ: 'act', Enter: 'act', Space: 'roll', KeyF: 'bell', KeyQ: 'all', KeyR: 'tonic', KeyC: 'aim', Tab: 'aim', KeyX: 'menu', Escape: 'menu', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', KeyI: 'pack', KeyN: 'map' }; // out in the world
+const ACTS = { KeyE: 'act', KeyZ: 'act', Enter: 'act', Space: 'roll', KeyQ: 'all', KeyR: 'tonic', KeyX: 'menu', Escape: 'menu', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', Digit5: 's4', Digit6: 's5', KeyI: 'pack', KeyN: 'map' }; // out in the world
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') { if (!e.repeat) Game.toggleSound(); return; } if (e.code.startsWith('Shift')) { held.run = true; return; } const k = KEYS[e.code]; if (!k && !ACTS[e.code]) return; e.preventDefault();
   const fresh = !held[k || e.code]; held[k || e.code] = true; if (UI.busy()) { if (k && (fresh || (k !== 'a' && k !== 'b'))) UI.press(k); } else if (fresh && ACTS[e.code]) { Sound.start(); Game.act(ACTS[e.code]); }
@@ -63,7 +63,7 @@ function bindPad() {
   const set = e => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } nub.style.transform = `translate(${x * R * .5}px,${y * R * .5}px)`; const k = d < .35 ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'; if (UI.busy()) { joy.x = joy.z = 0; if (k && k !== last) UI.press(k); } else { joy.x = d < .2 ? 0 : x; joy.z = d < .2 ? 0 : y; } last = k; };
   const off = () => { joy.x = joy.z = 0; last = null; nub.style.transform = ''; };
   pad.onpointerdown = e => { e.preventDefault(); Sound.start(); pad.setPointerCapture(e.pointerId); set(e); }; pad.onpointermove = e => pad.hasPointerCapture(e.pointerId) && set(e); pad.onpointerup = pad.onpointercancel = off;
-  for (const [id, k, act] of [['#btnA', 'a', 'main'], ['#btnB', 'b', 'bell']]) $(id).onpointerdown = e => { e.preventDefault(); Sound.start(); if (UI.busy()) UI.press(k); else Game.act(act); };
+  for (const [id, k, act] of [['#btnA', 'a', 'main'], ['#btnB', 'b', 'roll']]) $(id).onpointerdown = e => { e.preventDefault(); Sound.start(); if (UI.busy()) UI.press(k); else Game.act(act); };
 }
 
 // ---------- Shared bits of markup ----------
@@ -71,5 +71,6 @@ const chip = t => `<span class="chip" style="--c:${TYPES[t].c}">${t}</span>`;
 const rchip = sp => `<span class="chip" style="--c:${RAR(sp).c}">${RAR(sp).n}</span>`;
 const bar = m => { const f = m.hp / maxHp(m); return `<span class="bar"><i class="${f > .5 ? '' : f > .2 ? 'mid' : 'low'}" style="width:${f * 100}%"></i></span>`; };
 const face = (sp, cls = '') => `<span class="face ${cls}"><img src="${SPRITE_DATA[sp]}" alt="" draggable="false"></span>`;
-const monRow = m => `${face(m.sp, m.hp ? '' : 'out')}<span class="grow"><span class="row"><strong>${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp ? m.hp + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${Life.unitOf(m) ? 'Out with you' : ''}</span></span></span>`;
-const moveRow = id => { const [n, t, p] = MOVES[id]; return `<span class="grow"><strong>${n}</strong><span class="row small">${chip(t)}<span>${p ? 'Power ' + p : 'Support'}</span></span></span>`; };
+const ST = { scorch: 'Scorched', daze: 'Dazed' };
+const monRow = m => `${face(m.sp, m.hp > 0 ? '' : 'out')}<span class="grow"><span class="row"><strong>${m.alpha ? 'Alpha ' : ''}${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${m.hp > 0 ? Math.ceil(m.hp) + ' / ' + maxHp(m) : 'Tuckered out'}</span><span>${ST[m.st] || (Life.unitOf(m) && !Bout.on ? 'Out with you' : '')}</span></span></span>`;
+const moveRow = (id, foe) => { const [n, t, p] = MOVES[id], e = foe && p ? effect(t, DEX[foe.sp].t) : 1; return `<span class="grow"><strong>${n}</strong><span class="row small">${chip(t)}<span>${p ? 'Power ' + p : 'Support'}</span></span></span>${e > 1 ? '<em class="good">Strong</em>' : e < 1 ? '<em class="bad">Weak</em>' : ''}`; };

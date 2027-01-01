@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Oddlings</title>
-<meta name="claude:search" content="Oddlings is a free-roaming pixel art creature adventure in 2.5D. Pick one of four characters, wander fifteen lands full of wild creatures, let your companions out to walk and fight beside you in real time, catch worn-out creatures with bells and challenge fourteen Wardens. Plays with keyboard or touch.">
+<meta name="claude:search" content="Oddlings is a free-roaming pixel art creature adventure in 2.5D. Pick one of four characters, wander fifteen lands full of wild creatures, let your companions out to walk beside you, settle meetings in turn-based bouts, invite creatures along with bells and challenge fourteen Wardens. Plays with keyboard or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="sprites/umbrasol.png">
 <link rel="stylesheet" href="style.css">
@@ -19,8 +19,10 @@
       <div id="feed" aria-live="polite"></div>
       <button id="prompt" hidden></button>
       <div id="team"></div>
-      <div id="tools"><button id="tTonic" aria-label="Give a tonic"></button><button id="tBell" aria-label="Throw a Friend Bell"></button></div>
+      <div id="tools"><button id="tTonic" aria-label="Give a tonic"></button></div>
     </div>
+    <div id="foebox" class="hp" hidden></div>
+    <div id="mebox" class="hp" hidden></div>
     <div id="dlg" hidden><b></b><p aria-live="polite"></p><i aria-hidden="true"></i></div>
     <div id="ui"></div>
     <div id="loading"><strong>Waking the Oddlings</strong><span><i></i></span></div>
@@ -28,7 +30,7 @@
 </main>
 <div id="pad">
   <div id="stick" role="group" aria-label="Movement stick"><i></i></div>
-  <div id="ab"><button id="btnB" aria-label="B: throw a bell, or go back">B</button><button id="btnA" aria-label="A: dodge, talk or confirm">A</button></div>
+  <div id="ab"><button id="btnB" aria-label="B: dodge, or go back">B</button><button id="btnA" aria-label="A: talk, challenge or confirm">A</button></div>
 </div>
 <script src="js/data.js"></script>
 <script src="js/sprites.js"></script>
@@ -40,6 +42,7 @@
 <script src="js/ui.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/life.js"></script>
+<script src="js/battle.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
