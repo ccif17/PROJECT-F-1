@@ -43,9 +43,9 @@ const Life = {
     for (let y = ry * RH + 1; y < (ry + 1) * RH - 1; y++) for (let x = rx * RW + 1; x < (rx + 1) * RW - 1; x++) { const i = at(x, y), q = [x + .5, y + .5]; if (kind[i] === LIQ && kind[at(x + 1, y)] === LIQ && kind[at(x - 1, y)] === LIQ) s.water.push(q); if (!open[i]) continue; if (kind[i] === GRASS) s.grass.push(q); if (kind[i] !== PATH) { s.land.push(q); s.air.push(q); } }
     return this.spots[id] = s;
   },
-  populate(id) { // the land's own creature in numbers set by its rarity, then visitors drawn by rarity
-    this.pops[id] = 1; const sp = BIOMES[id].sp, full = sp ? 11 : 7, here = () => this.units.filter(u => u.team === 'wild' && u.land === id).length;
-    if (sp) { const [lo, hi] = RAR(sp).home; let n = lo < 1 ? +(Math.random() < lo) : lo + rnd(hi - lo + 1); while (n > 0) { const g = Math.min(n, DEX[sp].rar === 'common' ? 3 : 1); this.settle(id, sp, g); n -= g; } }
+  populate(id) { // the creatures that live here in numbers set by their rarity, then visitors drawn by rarity
+    this.pops[id] = 1; const own = FAUNA[id].filter(k => DEX[k].home === id), full = own.length ? 11 : 7, here = () => this.units.filter(u => u.team === 'wild' && u.land === id).length;
+    for (const sp of own) { const [lo, hi] = RAR(sp).home; let n = lo < 1 ? +(Math.random() < lo) : lo + rnd(hi - lo + 1); while (n > 0) { const g = Math.min(n, DEX[sp].rar === 'common' ? 3 : 1); this.settle(id, sp, g); n -= g; } }
     for (let t = 0; t < 30 && here() < full; t++) { const k = visitor(id); this.settle(id, k, DEX[k].rar === 'common' ? 1 + rnd(3) : 1); }
   },
   settle(id, sp, n) {
@@ -139,7 +139,7 @@ const Life = {
   },
   frames: {},
   frame(u) { // two extra walking frames made by lifting one side's feet
-    const sp = u.m.sp, im = SPR[sp]; if (!u.moving || u.flying || u.wet) return im; const F = this.frames[sp] ||= [0, 1].map(s => { const w = im.width, h = im.height, n = Math.max(1, Math.round(h * .045)), y = Math.round(h * .84), c = canvas(w, h), x = c.getContext('2d'), a = s ? w >> 1 : 0; x.drawImage(im, 0, 0); x.clearRect(a, y, w >> 1, h - y); x.drawImage(im, a, y, w >> 1, h - y, a, y - n, w >> 1, h - y); return c; }); return [F[0], im, F[1], im][(u.gait * 2 | 0) % 4];
+    const sp = u.m.sp, im = SPR[sp]; if (!u.moving || u.flying || u.wet) return im; const F = this.frames[sp] ||= [0, 1].map(s => { const w = im.width, h = im.height, n = Math.max(1, Math.round(h * .045)), y = Math.round(h * .84), c = canvas(w, h), x = c.getContext('2d'), [l, r] = DEX[sp].feet || [0, w], a = s ? w >> 1 : l, b = (s ? r : w >> 1) - a; x.drawImage(im, 0, 0); x.clearRect(a, y, b, h - y); x.drawImage(im, a, y, b, h - y, a, y - n, b, h - y); return c; }); return [F[0], im, F[1], im][(u.gait * 2 | 0) % 4];
   },
   card(u) {
     const fl = u.flying, wet = u.wet, hop = u.moving && !fl && !wet ? Math.abs(Math.sin(u.gait * 3.14)) * .07 : 0, p = u.pop > 0 ? Math.sin(u.pop / .45 * 3.14) : 0, grow = u.pop > 0 && u.team === 'mine' && u.fresh ? 1 - u.pop / .45 * .8 : 1;

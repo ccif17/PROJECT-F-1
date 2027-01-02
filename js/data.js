@@ -69,6 +69,10 @@ const MOVES = {
   thornkiss: ['Thorn Toss', 'Leaf', 42, 100, '', 'Roses, stems first.'],
   lullaby: ['Meadow Song', 'Plain', 0, 100, 'heal:.45', 'A tune that mends. Recovers health.'],
   pollenhex: ['Pollen Hex', 'Mystic', 60, 100, 'daze:.25', 'Sparkles. Sneezes. May daze.'],
+  daydream: ['Daydream', 'Mystic', 42, 100, '', 'Somebody has to be hit by it.'],
+  ponder: ['Ponder', 'Plain', 0, 100, 'self:atk:1', 'Thinks it over. Raises Might.'],
+  slowclaw: ['Unhurried Claw', 'Steel', 62, 100, '', 'It was always going to land.'],
+  deepthought: ['Deep Thought', 'Mystic', 88, 92, 'daze:.2', 'Too big for one head. May daze.'],
   bouquet: ['Grand Bouquet', 'Leaf', 86, 95, 'drain:.25', 'Every flower at once. Drains.'],
 };
 
@@ -89,6 +93,7 @@ const DEX = {
   regalion: { n: 'Regalion', t: 'Steel', st: [90, 86, 86, 38], m: ['swordtap', 'decree', 'banquet', 'crownfall'], d: 'Rules any place it happens to be sitting. Bow, and it nods back.' },
   verdrake: { n: 'Verdrake', t: 'Ember', st: [88, 94, 76, 66], m: ['embercough', 'loom', 'wingbuffet', 'wyrmfire'], bust: 1, d: 'Nests on the high ridge and collects nothing. The gold is a rumour.' },
   posybelle: { n: 'Posybelle', t: 'Leaf', st: [76, 80, 70, 78], m: ['thornkiss', 'lullaby', 'pollenhex', 'bouquet'], bust: 1, d: 'A meadow spirit. The bouquet is never the same flowers twice.' },
+  ponderowl: { n: 'Ponderowl', t: 'Mystic', st: [84, 90, 70, 54], m: ['daydream', 'ponder', 'slowclaw', 'deepthought'], d: 'Its thoughts drift out of the top of its head. It is in no hurry to collect them.' },
 };
 const LEARN = [1, 1, 8, 16];
 const ORDER = Object.keys(DEX);
@@ -146,7 +151,7 @@ const RARITY = {
   epic: { n: 'Epic', c: '#8a52b8', home: [1, 1], w: 2, lv: 2, shy: .22, worth: 2.6 },
   legendary: { n: 'Legendary', c: '#d08a20', home: [.35, .35], w: .4, lv: 4, shy: .32, worth: 5 }, // below 1: the chance that one is there at all
 };
-// sz: size in the world   hab: land | water | air | grass (hides in it)   mood: calm (runs) | wary (fights back) | wild (attacks)   roam: other lands it visits
+// sz: size in the world   hab: land | water | air | grass (hides in it)   mood: calm (runs) | wary (fights back) | wild (attacks)   roam: other lands it visits   home: only if it shares another creature's land
 const WAYS = {
   bubbird: ['common', .62, 'land', 'calm', 'meadow hub wharf jungle coffee reef'],
   shagroot: ['common', .66, 'grass', 'wary', 'jungle meadow hub castle coffee observatory wyrmridge springs'],
@@ -159,12 +164,14 @@ const WAYS = {
   grumbeard: ['rare', .7, 'land', 'wary', 'wyrmridge archive castle'],
   clawnival: ['rare', 1, 'land', 'wild', 'rustworks caldera wharf'],
   posybelle: ['rare', .68, 'land', 'calm', 'woods jungle springs'],
+  ponderowl: ['rare', .42, 'land', 'wary', 'archive wyrmridge woods', 'observatory'],
   umbrasol: ['epic', .74, 'air', 'wild', 'rustworks observatory'],
   regalion: ['epic', .86, 'land', 'wary', 'archive bazaar'],
   verdrake: ['legendary', 1.3, 'land', 'wild', 'caldera'],
 };
-for (const k in WAYS) { const [rar, sz, hab, mood, roam] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home: HOME[k], roam: roam.split(' ') }); }
+for (const k in WAYS) { const [rar, sz, hab, mood, roam, home = HOME[k]] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home, roam: roam.split(' ') }); }
 DEX.shagroot.girth = .68; // its floating lights are wider than it is
+Object.assign(DEX.ponderowl, { girth: .78, feet: [23, 64] }); // its tail sticks out to one side; only the columns between its wings step when it walks
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
 const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
 /** Draw a species from a land's visitors, the rarer the less often. */

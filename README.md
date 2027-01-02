@@ -3,7 +3,7 @@
 A free-roaming creature adventure in the browser, in 2.5D pixel art. Play at
 https://ccif17.github.io/PROJECT-F-1/ or open `index.html`. There is nothing to install or build.
 
-Wander fifteen lands where fourteen kinds of creature go about their day. Some run from you, some mind their own
+Wander fifteen lands where fifteen kinds of creature go about their day. Some run from you, some mind their own
 business, some charge on sight, and some wait in the tall grass. The creatures you carry can be let out to roam
 beside you. When a hostile one reaches you, or a companion steps in its way, the meeting is settled in a
 turn-based bout. Wear a wild creature down and ring a Friend Bell to bring it along.
@@ -14,11 +14,11 @@ Rarity decides how many there are and how far they roam:
 | --- | --- |
 | Common | Bubbird, Shagroot, Bowlerfin, Tinwick |
 | Uncommon | Tomewing, Baristowl, Bloomonitor, Quereel |
-| Rare | Grumbeard, Clawnival, Posybelle |
+| Rare | Grumbeard, Clawnival, Posybelle, Ponderowl |
 | Epic | Umbrasol, Regalion |
 | Legendary | Verdrake |
 
-The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
+The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. Ponderowl is drawn by `tools/build_tall_owl.py`; new creatures follow `art/STYLE.md`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
 
 You choose one of four characters, and each begins in a different corner of the map:
 Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszlo the dwarf merchant

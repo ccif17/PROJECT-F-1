@@ -5,7 +5,7 @@ The look approved for new creatures. Match these two sprites:
 - `art/owls/tall-owl.png` (84x168): the approved reference, from the sketch `art/owls/tall-owl-scan.png`. `tools/build_tall_owl.py` draws it.
 - `art/owls/galaxy-owl.png` (128x128 canvas): the same species, and the source of the palette and shading.
 
-Neither owl is in the game yet.
+The tall owl is Ponderowl in the game. The galaxy owl is not in the game yet.
 
 ## Start from the drawing
 
