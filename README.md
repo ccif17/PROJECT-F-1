@@ -24,7 +24,7 @@ Rarity decides how many there are and how far they roam:
 | Epic | Umbrasol, Regalion |
 | Legendary | Verdrake |
 
-The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
+The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. New creatures follow `art/STYLE.md`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
 
 You choose one of four characters, and each begins in a different corner of the map:
 Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszlo the dwarf merchant
