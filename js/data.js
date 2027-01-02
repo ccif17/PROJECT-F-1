@@ -183,6 +183,7 @@ const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, w
 };
 
 const ITEMS = {
+  phial: { n: 'Star Phial', cost: 60, d: 'Bottled night sky. Restores 5 mana to your staff.', mana: 5 },
   tonic: { n: 'Tonic', cost: 50, d: 'Restores 40 health.', heal: 40 },
   feast: { n: 'Picnic', cost: 140, d: 'Restores all health and clears scorch and daze.', heal: 999 },
   tea: { n: 'Wake-up Tea', cost: 120, d: 'Rouses a tuckered-out creature at half health.', wake: 1 },
@@ -203,10 +204,10 @@ const playing = k => Game.save.hero === k;
 const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100 * (m.alpha ? 1.4 : 1)) + m.lv + 12 + (lit('heart') && Game.save.party.includes(m) ? Math.ceil((DEX[m.sp].st[0] * 2 * m.lv / 100 + m.lv + 12) * .1) : 0) + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
 /** Change the party order; everyone keeps the damage they had, even if their maximum changes. */
 const reorder = fn => { const all = [...Game.save.party, ...Game.save.box], hurt = all.map(m => maxHp(m) - m.hp); fn(); all.forEach((m, i) => { m.hp = m.hp > 0 ? Math.max(1, maxHp(m) - hurt[i]) : 0; }); };
-const priceOf = k => Math.ceil(ITEMS[k].cost * (playing('laszlo') ? .8 : 1));
+const priceOf = k => Math.ceil((ITEMS[k] || CORES[k]).cost * (playing('laszlo') ? .8 : 1));
 /** Smerz's luck: may double the buttons and turn up an item. */
 const earn = g => Math.round(g * (lit('purse') ? 1.25 : 1));
-const lucky = g => playing('smerz') ? { g: Math.random() < .4 ? g * 2 : g, item: Math.random() < .3 ? pickOf(['tonic', 'tonic', 'tonic', 'tea', 'feast']) : '' } : { g, item: '' };
+const lucky = g => playing('smerz') ? { g: Math.random() < .4 ? g * 2 : g, item: Math.random() < .3 ? pickOf(['phial', 'phial', 'tonic', 'tonic', 'tea', 'feast']) : '' } : { g, item: '' };
 const stat = (m, i) => Math.floor(DEX[m.sp].st[i] * 2 * m.lv / 100) + 5;
 const xpNeed = lv => 20 * lv;
 const movesOf = m => DEX[m.sp].m.filter((_, i) => m.lv >= LEARN[i]);

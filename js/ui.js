@@ -40,7 +40,7 @@ const UI = {
       const pop = UI.push(k => {
         if (k === 'a') return choose(); if (k === 'b') { if (cancel) { Sound.fx('blip'); close(-1); } return; }
         const n = items.length, d = { up: -cols, down: cols, left: -1, right: 1 }[k]; if (!d || !n) return; if (cols === 1 && Math.abs(d) === 1 && (k === 'left' || k === 'right')) return;
-        let t = sel + d; if (cols === 1) t = (t + n) % n; if (t >= 0 && t < n) { Sound.fx('move'); focus(t); }
+        let t = sel + d; if (cols === 1) t = (t + n) % n; if (cols > 1 && k === 'down' && t >= n && n % cols && sel < n - n % cols) t = n - 1; if (t >= 0 && t < n) { Sound.fx('move'); focus(t); }
       });
       $('#ui').append(box); focus(sel);
     });

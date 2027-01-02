@@ -132,7 +132,7 @@ const Life = {
     for (const u of beasts) {
       const top = u.tall + (u.flying ? .8 : 0) + .15;
       if (u.team === 'wild' && RAR(u.m.sp).worth > 1.5) { const c = RAR(u.m.sp).c, n = Math.round(RAR(u.m.sp).worth); for (let i = 0; i < n; i++) { const q = (t * .6 + i / n) % 1, a0 = i * 2.4 + t; over(u.x + Math.cos(a0) * (u.r + .25), .1 + q * u.tall, u.z + Math.sin(a0) * .3, (a, b) => { x.fillStyle = q < .8 ? c : '#ffffff'; x.fillRect(a - 1, b, 3, 1); x.fillRect(a, b - 1, 1, 3); }); } } // rare ones shimmer
-      if (u === near || (u.team === 'wild' && u.m.alpha)) over(u.x, top + .1, u.z, (a, b) => label(x, `${u.m.alpha ? 'Alpha ' : ''}${u.D.n} ${u.m.lv}`, a, b, u.team === 'mine' ? '#d4f4c4' : '#fff6df', 10));
+      if (u === near || (u.team === 'wild' && u.m.alpha)) over(u.x, top + .1, u.z, (a, b) => label(x, `${u.m.alpha ? 'Alpha ' : ''}${u.D.n} ${u.m.lv}${u.team === 'wild' ? `  (${difficulty(u.m)}%)` : ''}`, a, b, u.team === 'mine' ? '#d4f4c4' : '#fff6df', 10));
       if (u.alert > 0) over(u.x, top + .5, u.z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 4, b - 13, 8, 15); x.fillStyle = u.state === 'chase' ? '#ff6a5c' : '#8fcbd4'; x.fillRect(a - 2, b - 11, 4, 7); x.fillRect(a - 2, b - 2, 4, 3); });
     }
     for (const s of this.texts) over(s.x, s.y + s.t * .9, s.z, (a, b) => { x.globalAlpha = s.t > .7 ? (1 - s.t) / .3 : 1; label(x, s.s, a, b, s.c, 13 * s.k); x.globalAlpha = 1; });

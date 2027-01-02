@@ -8,8 +8,10 @@ business, some charge on sight, and some wait in the tall grass. The creatures y
 beside you. When a hostile one reaches you, or a companion steps in its way, the meeting is settled in a
 turn-based bout. Wear a wild creature down and raise your staff to invite it along.
 
-The staff is never used up. Bouts, new friends and stardust earn star points, spent on the Star Path: a
-constellation of ancestors and past adventurers of your own people, different for each character. Its stars
+Each character has one staff. It is never used up; it runs on mana, which returns as you walk, at lanterns or
+from Star Phials, and it holds one core at a time. Every creature has a difficulty, and the staff menu shows your
+odds and everything that goes into them. Bouts, new friends and stardust earn star points, spent on the Star Path:
+a constellation of ancestors and past adventurers of your own people, different for each character. Its 32 stars
 strengthen invitations and grant staff skills and passives. At the last star, no creature can refuse.
 
 Rarity decides how many there are and how far they roam:
@@ -54,7 +56,7 @@ Progress saves in the browser.
 
 - `js/data.js` types, moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
 - `js/life.js` the roaming world: wandering, herds, ambushes, pursuit, companions. `js/battle.js` turn-based bouts
-- `js/staff.js` the staff, its skills and the Star Path: costs, links, ancestors, shapes and drawing
+- `js/staff.js` the staff: difficulty, odds, mana, cores, skills and the Star Path (costs, links, ancestors, shapes, drawing)
 - `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries)
 - `js/art.js` people, particles and the flat 2D fallback. `js/stage.js` title and character-select scenes
 - `js/main.js` the player, rivals and Wardens, story, menus and game loop. `js/ui.js` input and dialogue. `js/audio.js` sound
