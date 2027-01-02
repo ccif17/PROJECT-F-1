@@ -151,7 +151,7 @@ function skyMenu() {
     const light = () => { const id = Sky.sel; if (!lightStar(id)) { Sound.fx('no'); return; } Sky.flare[id] = 1; Sound.fx(id === 'crown' ? 'sigil' : 'join'); show(); Game.store(); };
     Sky.pick = id => { clearTimeout(glide); Sky.sel = id; Sound.fx('move'); show(); label2(); };
     const close = () => { clearTimeout(glide); pop(); box.remove(); Sky.on = false; Sound.fx('blip'); done(); }, pop = UI.push(k => {
-      if (k === 'b') return close(); if (k === 'a') return light(); const v = DIRS[k]; if (!v) return; const [x, y] = P[Sky.sel]; let best = null, bs = 1e9; for (const id of STAR_IDS) { if (id === Sky.sel) continue; const dx = P[id][0] - x, dy = P[id][1] - y, d = Math.hypot(dx, dy), c = (dx * v[0] + dy * v[1]) / d; if (c < .45) continue; const s = d / c ** 2; if (s < bs) { bs = s; best = id; } } if (best) Sky.pick(best); });
+      if (k === 'b') return close(); if (k === 'a') return light(); const v = DIRS[k]; if (!v) return; const [x, y] = P[Sky.sel]; let best = null, bs = 1e9; for (const id of STAR_IDS) { if (id === Sky.sel) continue; const dx = P[id][0] - x, dy = P[id][1] - y, d = Math.hypot(dx, dy), c = (dx * v[0] + dy * v[1]) / d; const tied = LINKS.some(l => l.includes(id) && l.includes(Sky.sel)); if (c < (tied ? .3 : .6)) continue; const s = d / c ** 2 * (tied ? .25 : 1); if (s < bs) { bs = s; best = id; } } if (best) Sky.pick(best); });
     box.querySelector('.back').onclick = close; box.querySelector('.wide').onclick = () => { clearTimeout(glide); Sky.wide = !Sky.wide; Sound.fx('move'); label2(); }; show(); label2();
   });
 }
