@@ -13,12 +13,13 @@ const R3 = (() => {
       gl_Position = uVP * vec4(w, 1.); vUv = uv / 8.; vTile = tile; vC = c.rgb * it; vD = gl_Position.w; }`,
     `precision highp float; uniform sampler2D uTex; varying vec2 vUv; varying float vTile, vD; varying vec3 vC; ${FOG}
     void main() { float i = floor(vTile + .5); vec2 o = vec2(mod(i, 8.), floor(i / 8.)) * 32.; vec4 t = texture2D(uTex, (o + floor(mod(vUv, 32.)) + .5) / 256.); if (t.a < .5) discard; gl_FragColor = vec4(fogged(t.rgb * vC, vD), 1.); }`);
-  const flat = mk(`attribute vec2 q; uniform mat4 uVP; uniform vec4 uRect; uniform float uY; varying vec2 vUv; varying vec3 vW; varying float vD; void main() { vW = vec3(mix(uRect.x, uRect.z, q.x), uY, mix(uRect.y, uRect.w, q.y)); vUv = q; gl_Position = uVP * vec4(vW, 1.); vD = gl_Position.w; }`,
+  const flat = mk(`attribute vec2 q; uniform mat4 uVP; uniform vec4 uRect, uUv; uniform float uY, uHillOn, uAxis; uniform vec2 uHillN; uniform sampler2D uHill; varying vec2 vUv; varying vec3 vW; varying float vD; void main() { float a = mix(uRect.x, uRect.z, q.x), b = mix(uRect.y, uRect.w, q.y); vW = uAxis < .5 ? vec3(a, uY, b) : uAxis < 1.5 ? vec3(a, b, uY) : vec3(uY, b, a); if (uHillOn > .5) vW.y += texture2D(uHill, (floor(vW.xz / 2. + .5) + .5) / uHillN).r * 8.; vUv = mix(uUv.xy, uUv.zw, q); gl_Position = uVP * vec4(vW, 1.); vD = gl_Position.w; }`,
     `precision highp float; uniform sampler2D uTex, uMask, uNoise; uniform int uMode; uniform vec4 uCol; uniform vec3 uA, uB, uC; uniform float uT; uniform vec2 uWet; varying vec2 vUv; varying vec3 vW; varying float vD; ${FOG}
     void main() { vec3 c; float al = 1.; vec2 uv = vUv;
       if (uMode == 4) { vec2 d = vUv * 2. - 1.; float r = dot(d, d); if (r > 1.) discard; gl_FragColor = vec4(uCol.rgb, uCol.a * (r > .78 ? .55 : 1.)); return; }
       if (uMode == 3) { uv = vec2(vUv.x, min(vUv.y * uWet.x, .999)); vec4 k4 = texture2D(uMask, uv); float L = k4.b; vec3 A = mix(vec3(.16, .44, .68), uA, k4.a), B = mix(vec3(.27, .63, .85), uB, k4.a), C = mix(vec3(.94, 1., 1.), uC, k4.a); vec2 w = floor(vW.xz * 24.) / 24.; float n = texture2D(uNoise, w * vec2(.11, .17) + vec2(uT * .012, uT * .02)).r + texture2D(uNoise, w * vec2(.19, .12) - vec2(uT * .016, uT * .009)).r;
         c = n > 1.16 ? mix(B, C, .35) : n < .86 ? A : B; float ring = abs(n - 1.02); if (ring < .012) c = mix(B, C, .8); if (L < .69 + .05 * sin(uT * 1.4 + n * 7.) && L > .01) c = mix(B, C, L < .62 ? 1. : .6); gl_FragColor = vec4(fogged(c, vD), 1.); return; }
+      if (uMode == 7) { vec2 w = floor(vec2(vW.x + vW.z, vW.y) * 24.) / 24.; float n = texture2D(uNoise, w * vec2(.21, .5)).r, n2 = texture2D(uNoise, w * vec2(.7, 1.9) + .3).r, s = w.y * 1.7 + n * 1.5, k = floor(s), f = fract(s); c = mix(uB, uA, clamp(.28 + n2 * .55 + mod(k, 2.) * .2 + f * .14, 0., 1.)); if (f < .13) c *= .68; if (abs(fract((w.x + k * 1.7 + n2) * .55) - .5) < .025) c *= .74; if (uCol.r - w.y < .16) c = mix(c, uC, .8); gl_FragColor = vec4(fogged(c * (uCol.a), vD), 1.); return; }
       if (uMode == 5) { gl_FragColor = vec4(fogged(uCol.rgb, vD), 1.); return; }
       vec4 m = texture2D(uMask, uv); if (uMode == 0 || uMode == 1) { if (m.r < .5) discard; } else if (m.g < .5) discard;
       if (uMode == 1 || uMode == 2) { float n = texture2D(uNoise, vW.xz * .7 + vec2(uY2(vW.y), 0.)).r; c = mix(uB, uA, clamp(uCol.a + (n - .5) * .7, 0., 1.)); } else c = texture2D(uTex, uv).rgb;
@@ -39,7 +40,7 @@ const R3 = (() => {
     cam = { W, H, s, c, ex, ey, ez, foc, oy, vp: new Float32Array([0, 1, 2, 3].flatMap(i => [r0[i], r1[i], r2[i], f[i]])) }; return cam;
   }
   const project = (x, y, z) => { const dx = x - cam.ex, dy = y - cam.ey, dz = z - cam.ez, d = -cam.s * dy - cam.c * dz, v = cam.c * dy - cam.s * dz; return { x: cam.W / 2 + cam.foc * dx / d, y: cam.H / 2 - cam.foc * v / d - cam.oy, k: cam.foc / d / T, d }; };
-  const unproject = (sx, sy) => { const a = (sx - cam.W / 2) / cam.foc, b = (cam.H / 2 - cam.oy - sy) / cam.foc, dy = -cam.s + b * cam.c, dz = -cam.c - b * cam.s, t = -cam.ey / dy; return [cam.ex + a * t, cam.ez + dz * t]; };
+  const unproject = (sx, sy, py = 0) => { const a = (sx - cam.W / 2) / cam.foc, b = (cam.H / 2 - cam.oy - sy) / cam.foc, dy = -cam.s + b * cam.c, dz = -cam.c - b * cam.s, t = (py - cam.ey) / dy; return [cam.ex + a * t, cam.ez + dz * t]; };
 
   function load() {
     return new Promise((ok, no) => { const im = new Image(); im.onerror = no; im.onload = () => {
@@ -59,11 +60,17 @@ const R3 = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.list), gl.STREAM_DRAW); gl.vertexAttribPointer(a.ip, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(a.it, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(a.ip, 1); gl.vertexAttribDivisor(a.it, 1);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, m.list.length / 7); m.list.length = 0; }
   }
-  function plane(mode, rect, y, { g, col = [0, 0, 0, 0], a, b, c, wet = 1 } = {}) {
+  function plane(mode, rect, y, { g, col = [0, 0, 0, 0], a, b, c, wet = 1, uv = [0, 0, 1, 1], hill = false, axis = 0 } = {}) {
     const u = flat.u; gl.uniform1i(u.uMode, mode); gl.uniform4f(u.uRect, ...rect); gl.uniform1f(u.uY, y); gl.uniform4f(u.uCol, ...col); if (a) gl.uniform3fv(u.uA, a); if (b) gl.uniform3fv(u.uB, b); if (c) gl.uniform3fv(u.uC, c); gl.uniform2f(u.uWet, wet, 0);
-    if (g) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.mask); } gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (g) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.mask); }
+    gl.uniform4f(u.uUv, ...uv); gl.uniform1f(u.uAxis, axis); gl.uniform1f(u.uHillOn, hill ? 1 : 0); if (!hill) { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh); gl.vertexAttribPointer(flat.a.q, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, MESHN); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.vertexAttribPointer(flat.a.q, 2, gl.FLOAT, false, 0, 0);
   }
-  function planes(t, fog) { use(flat, t, fog); quadOn(flat); gl.uniform1i(flat.u.uTex, 0); gl.uniform1i(flat.u.uMask, 1); gl.uniform1i(flat.u.uNoise, 2); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, noiseT); }
+  /** Rolling ground: one height (0 to 8) for every second tile corner. */
+  const mesh = gl.createBuffer(), MX = 14, MY = 11, MESHN = MX * MY * 6; { const v = []; for (let y = 0; y < MY; y++) for (let x = 0; x < MX; x++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) v.push((x + a) / MX, (y + b) / MY); gl.bindBuffer(gl.ARRAY_BUFFER, mesh); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); }
+  let hillT = null, hillN = [1, 1]; const setHills = (h, w, n) => { const d = new Uint8Array(w * n * 4); h.forEach((v, i) => { d[i * 4] = Math.round(v / 8 * 255); d[i * 4 + 3] = 255; }); hillT = tex(d, { w, h: n }); hillN = [w, n]; };
+  function planes(t, fog) { use(flat, t, fog); quadOn(flat); gl.uniform1i(flat.u.uTex, 0); gl.uniform1i(flat.u.uMask, 1); gl.uniform1i(flat.u.uNoise, 2); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, noiseT); gl.uniform1i(flat.u.uHill, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, hillT || noiseT); gl.uniform2f(flat.u.uHillN, ...hillN); gl.activeTexture(gl.TEXTURE0); }
+  const wall = (axis, u0, u1, at, top, bot, o) => plane(7, [u0, top, u1, bot], at, { ...o, axis, col: [top, 0, 0, o.k || 1] });
   const blend = v => { if (v) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } };
   const disc = (x, z, rx, rz, a = .34, col = [.1, .1, .26], y = .03) => plane(4, [x - rx, z - rz, x + rx, z + rz], y, { col: [...col, a] });
   function sprites(list, t, fog) { // {im, x, y, z, s, flip, tilt, lift}
@@ -71,5 +78,5 @@ const R3 = (() => {
     for (const o of list) { gl.bindTexture(gl.TEXTURE_2D, cardTex(o.im)); const s = (o.s || 1) / T; gl.uniform3f(u.uBase, o.x, o.y || 0, o.z); gl.uniform4f(u.uSize, o.im.width * s * (o.sx || 1), o.im.height * s * (o.sy || 1), o.lift || 0, 0); gl.uniform4f(u.uUv, 0, 0, 1, 1); gl.uniform1f(u.uTilt, o.tilt || 0); gl.uniform1f(u.uFlip, o.flip ? 1 : 0); gl.uniform4f(u.uCol, 1, 1, 1, o.glow || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   const upload = (cv, mask, w, h) => ({ tex: tex(cv), mask: tex(mask, { w, h }) });
-  return { ok: true, canvas: cvs, PH, WET, load, aim, project, unproject, put, begin, flush, planes, plane, blend, disc, sprites, upload, c01, get cam() { return cam; }, lost: () => gl.isContextLost() };
+  return { ok: true, canvas: cvs, PH, WET, load, aim, project, unproject, put, begin, flush, planes, plane, blend, disc, sprites, wall, setHills, upload, c01, get cam() { return cam; }, lost: () => gl.isContextLost() };
 })();

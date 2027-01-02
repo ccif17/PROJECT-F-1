@@ -49,7 +49,7 @@ const Life = {
     for (let t = 0; t < 30 && here() < full; t++) { const k = visitor(id); this.settle(id, k, DEX[k].rar === 'common' ? 1 + rnd(3) : 1); }
   },
   settle(id, sp, n) {
-    const D = DEX[sp], S = this.spotsOf(id), [cx, cz] = centre(id), h = this.hero, early = sigils() === 0, q0 = Math.random(), mood = id === 'hub' ? 'calm' : D.mood === 'wary' && q0 < .3 ? 'wild' : D.mood === 'wild' && q0 < .2 ? 'wary' : D.mood; // some individuals are in a worse mood than their kind
+    const D = DEX[sp], S = this.spotsOf(id), [cx, cz] = centre(id), h = this.hero, early = sigils() === 0, q0 = Math.random(), mood = id === 'hub' || id === 'bazaar' || id === 'terraces' ? 'calm' : D.mood === 'wary' && q0 < .3 ? 'wild' : D.mood === 'wild' && q0 < .2 ? 'wary' : D.mood; // some individuals are in a worse mood than their kind
     const lurk = D.hab === 'grass' || (D.hab === 'land' && D.sz < 1 && Math.random() < .28), spots = lurk && S.grass.length > 5 ? S.grass : S[D.hab === 'grass' ? 'land' : D.hab]; if (spots.length < 4) return; if (early && mood === 'wild') n = Math.min(n, 2);
     let c = null; for (let t = 0; t < 50 && !c; t++) { const q = pickOf(spots); if (Math.hypot(q[0] - h.x, q[1] - h.z) > (mood === 'wild' ? 8 : 5) && (mood !== 'wild' || Math.hypot(q[0] - cx, q[1] - cz) > 6)) c = q; } if (!c) return; const herd = {};
     for (let i = 0; i < n; i++) { let [x, z] = c; for (let t = 0; t < 12; t++) { const a = c[0] + (Math.random() - .5) * 4, b = c[1] + (Math.random() - .5) * 4; if (this.can({ D, team: 'wild' }, a, b) && (!lurk || kind[at(Math.floor(a), Math.floor(b))] === GRASS)) { x = a; z = b; break; } }

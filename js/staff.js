@@ -9,7 +9,7 @@ const STAFF = {
   taimal: { n: 'Dark Staff', c: '#c890ff', add: 15, at: w => !!(BIOMES[w].night || BIOMES[w].dark), d: 'Creatures are 15% easier to invite wherever it is dark: Evernight Forest and Eclipse Caldera.' },
   smerz: { n: 'Flaskcrook Staff', c: '#7fe0d0', flat: 50, d: 'Every invitation is a coin toss. Heads, it comes along. Tails, it does not. Any creature, always 50%.' },
 };
-const myStaff = () => STAFF[Game.save.hero] || { n: 'Wayfarer Staff', c: '#f6cf5b', add: 0, at: () => false, d: '' };
+const myStaff = () => FORGED[Game.save.staff?.own] || STAFF[Game.save.hero] || { n: 'Wayfarer Staff', c: '#f6cf5b', add: 0, at: () => false, d: '' };
 // id: [cost, what it is called, what it does, kind]   kinds: bond (stronger invitations), skill (used in bouts), world (used while roaming), gift (always on)
 const STARS = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => ['b' + n, [n < 5 ? 1 : 2, 'Bond ' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n - 1], 'Every invitation is 9% more likely to be accepted.', 'bond']])),
@@ -60,14 +60,14 @@ const diffChip = d => `<span class="chip" style="--c:${d < 25 ? '#4f7f3c' : d < 
 const ODDS = new Set(['b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'kin', 'soft', 'page', 'snare', 'hush', 'grand']);
 /** What a star does for this character: [cost, name, desc, kind]. */
 const star = id => { const s = STARS[id]; if (!myStaff().flat) return s; return id === 'b1' ? [s[0], s[1], 'Your staff tosses a coin for every creature. Heads, it comes along.', s[3]] : id === 'crown' ? [s[0], s[1], 'Tossing the coin costs no mana, ever. Keep going until it lands on heads.', s[3]] : ODDS.has(id) ? [s[0], s[1], 'Your staff holds 1 more mana.', s[3] === 'skill' ? 'gift' : s[3]] : s; };
-const maxMana = () => 6 + (lit('deep') ? 4 : 0) + (myStaff().flat ? [...ODDS].filter(lit).length : 0), fillMana = () => { if (staff()) staff().mana = maxMana(); };
+const maxMana = () => 6 + upped('well') * 2 + (lit('deep') ? 4 : 0) + (myStaff().flat ? [...ODDS].filter(lit).length : 0), fillMana = () => { if (staff()) staff().mana = maxMana(); };
 function walkMana(d) { const f = staff(), m = maxMana(); if (f.mana < m) f.mana = Math.min(m, f.mana + d * (lit('trickle') ? 2 : 1) / 28); }
 const pips = (n, m) => `<span class="mana" role="img" aria-label="Mana ${n} of ${m}">${Array.from({ length: m }, (_, i) => `<i${i < n ? ' class="f"' : ''}></i>`).join('')}</span>`;
 
 /** The odds of an invitation, and every number that goes into them. */
 function odds(m, { hush = 0, grand = false } = {}) {
   if (myStaff().flat) return { c: myStaff().flat, parts: [] }; if (lit('crown')) return { c: 100, parts: [['The Last Star', 0]] }; const frac = m.hp / maxHp(m), base = difficulty(m), parts = [], p = (n, v) => { if (Math.round(v)) parts.push([n, Math.round(v)]); };
-  p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 9); if (Bout.where && myStaff().at?.(Bout.where)) p(myStaff().n, myStaff().add); if (m.st) p(ST[m.st], 10 + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
+  p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 9); p('Runes', upped('rune') * 3); if (Bout.where && myStaff().at?.(Bout.where)) p(myStaff().n, myStaff().add); if (m.st) p(ST[m.st], 10 + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
   return { c: clamp(100 + parts.reduce((a, q) => a + q[1], 0), 3, 97), parts };
 }
 const oddsNote = o => myStaff().flat ? myStaff().d : lit('crown') ? 'The Last Star is lit. Nothing can refuse.' : `<span class="odds">${[['Start', 100], ...o.parts].map(([n, v], i) => `<span>${n} <b class="${v < 0 ? 'm' : 'p'}">${i && v > 0 ? '+' : ''}${v}</b></span>`).join('')}</span>`;

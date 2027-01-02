@@ -100,8 +100,7 @@ const BIOMES = {
     w: 'Bramwell', wl: 'I had been standing still for three days, you know. Worth it, if you make this interesting.', wd: 'Lovely. Now I shall stand still somewhere else. The Moss Sigil, as promised.', sig: 'Moss Sigil', f: 'If a bush blinks at you, say good morning. It is only polite.' },
   meadow: { n: 'Bouquet Meadows', sp: 'posybelle', g: ['#a4e08c', '#84cc88', '#ccf0a0'], p: ['#f8e4b0', '#e4c68c'], l: ['#469cd0', '#64c4e4', '#f0feff'], t: ['#2a8a50', '#52b85c', '#9ae46c', ['#e98a8f', '#fff6df', '#f6cf5b', '#dc6a62']], rk: ['#c98a5c', '#7a4438'], sky: ['#90d8f4', '#fff4d0'], fx: 'petal', walls: ['blossom', 'bushy'], props: ['daisies', 'tulips', 'blossom'], mark: 'windmill', song: [7, 104, 'maj'],
     w: 'Linnet', wl: 'Oh, mind the tulips! Actually, do not. We can replant. Let us have a proper bout!', wd: 'That was beautiful. Like a good storm. The Petal Sigil is yours.', sig: 'Petal Sigil', f: 'A Posybelle gave me a flower once. It is still growing. I had to move house.' },
-  bazaar: { n: 'Highmarket Peaks', dense: .12, sp: 'clawnival', g: ['#b0b468', '#989c58', '#c8c880'], p: ['#dccdb4', '#b8a48c'], l: ['#2c8cac', '#54b8cc', '#eafcfc'], t: ['#7c7c3c', '#b0a84c', '#e0d070', ['#e0505e', '#fff6df', '#e88ac8']], rk: ['#c8a888', '#6c5450'], sky: ['#5cb0e8', '#f4f0e0'], fx: 'confetti', walls: ['andpeak', 'terrace'], props: ['llama', 'flagpole', 'terrace', 'stall', 'pots', 'terrace', 'cairn'], mark: 'citadel', village: { houses: ['dwarfhouse', 'dwarfhouse2', 'dwarfhouse3'], n: 8, folk: 'dwarf', doors: ['The door is low, the lintel is carved, and there is bread baking.', 'A painted board: WEIGHED FAIRLY. MOSTLY.', 'Somebody is counting inside, slowly, and then starting again.'], say: [
-      ['Runa', 'Every flag is a wish. The wind reads them out. It is a very slow reader.'], ['Torvald', 'My llama carries the goods. I carry the llama. It is a long story and a steep one.'], ['Inka', 'Four hundred steps to the well. You get thirsty on the way back, so you go again.']] }, song: [0, 120, 'mix'],
+  bazaar: { n: 'Highmarket', dusk: .5, wind: .5, sp: 'clawnival', g: ['#a8b47c', '#8e9c6c', '#c4cc98'], p: ['#e0d0b8', '#b8a490'], pp: 'cobble', l: ['#2c8cac', '#54b8cc', '#eafcfc'], t: ['#7c7c3c', '#b0a84c', '#e0d070', ['#e0505e', '#fff6df', '#e88ac8']], rk: ['#c8a888', '#6c5450'], sky: ['#4c88c8', '#f4dcc8'], fx: 'snow', walls: ['andpeak', 'terrace'], props: ['llama', 'flagpole', 'pots'], mark: 'citadel', village: { folk: 'dwarf', n: 0 }, song: [0, 120, 'mix'],
     w: 'Jubilee', wl: 'You there! Yes! The crowd wants a show and you are wearing the right shoes!', wd: 'Encore! No? Then take a bow, and take the Summit Sigil with you.', sig: 'Summit Sigil', f: 'The Clawnivals come down for market day. Every day is market day. I have not slept since spring.' },
   rustworks: { n: 'Goblin Stillworks', sp: 'tinwick', g: ['#8c6c64', '#745654', '#a48072'], p: ['#c0a088', '#a08070'], l: ['#a85818', '#e09430', '#ffe8a0'], t: ['#703c3c', '#c0704c', '#f0a868', ['#8b93a0', '#f6cf5b']], rk: ['#8c7c80', '#4c4454'], sky: ['#54406c', '#f0a060'], fx: 'spark', walls: ['scrap', 'pipes'], props: ['barrel', 'still', 'gear', 'still', 'barrel'], mark: 'forge', village: { houses: ['gobhouse', 'gobhouse2', 'gobhouse3'], n: 7, folk: 'goblin', doors: ['The door is warm. Something behind it goes glug.', 'A sign: NO SMOKING. Smoke pours out from under it.', 'Hammering. Then a pause. Then laughing. Then hammering.'], say: [
       ['Grizzle', 'Forge on the left, still on the right. Mix them up once and you never mix them up twice.'], ['Nackle', 'This batch is nine years old. Or nine minutes. The label melted.'], ['Old Fizz', 'Listen to that hammer! That is the town clock. It is always time to work.']] }, song: [4, 112, 'min'],
@@ -117,18 +116,29 @@ const BIOMES = {
   coffee: { n: 'Steamcup Terrace', sp: 'baristowl', g: ['#cca078', '#b88a68', '#e0b890'], p: ['#f8e8cc', '#e0cca8'], l: ['#5c3424', '#885238', '#f0cca0'], t: ['#2c7050', '#509c58', '#90cc68', ['#b5443f']], rk: ['#a87250', '#5c3830'], sky: ['#f0b88c', '#fdf0d4'], fx: 'steam', walls: ['coffeetree', 'sacks'], props: ['sacks', 'cafetable', 'coffeetree'], mark: 'teapot', song: [5, 78, 'dor'],
     w: 'Perpetua', wl: 'Sit, sit. No? Standing, then. I take my coffee black and my bouts to go.', wd: 'Strong finish. The Roast Sigil, and the next cup is on me.', sig: 'Roast Sigil', f: 'I ordered a small one. The owl looked disappointed, so now I have a large one.' },
 };
-Object.assign(BIOMES, { // the mountain. l: a sea of clouds
+Object.assign(BIOMES, { // the rest of the dwarves' mountain. dusk: how dim it is  wind: how hard it blows
+  terraces: { n: 'Lantern Terraces', dusk: .5, wind: .6, g: ['#a4b080', '#8a9870', '#c0c89c'], p: ['#dcccb4', '#b4a08c'], pp: 'cobble', l: ['#2c8cac', '#54b8cc', '#eafcfc'], t: ['#6c7c44', '#98a858', '#ccd084', ['#e0505e', '#fff6df', '#f6cf5b']], rk: ['#c0a490', '#685450'], sky: ['#4c88c8', '#f0dcd0'], fx: 'snow', walls: ['andpeak', 'snowpine'], props: ['terrace', 'llama', 'cairn'], back: ['dwarfhouse', 'dwarfhouse2', 'bellhall'], village: { folk: 'dwarf', n: 0 }, song: [7, 96, 'mix'] },
+  tops: { n: 'The Mountaintops', dusk: .4, wind: 1, g: ['#dce4ec', '#bccad8', '#f8fcff'], p: ['#c8beb8', '#a0969c'], l: ['#5ca4d0', '#94d4ec', '#ffffff'], t: ['#6c8890', '#a0b8b8', '#dce8e0', ['#ffffff']], rk: ['#b8b0b4', '#605860'], sky: ['#3c70b8', '#e8e4f0'], fx: 'snow', walls: ['peak', 'andpeak'], props: ['cairn', 'snowpine', 'flagpole'], back: ['chorten', 'dwarfhouse', 'cabin2'], village: { folk: 'dwarf', n: 0 }, song: [2, 72, 'dor'] },
+  puna: { n: 'The White Puna', dusk: .3, wind: 1, dense: .07, g: ['#e8f0f8', '#c8d8e8', '#ffffff'], p: ['#c4b8b0', '#a09498'], l: ['#5ca4d0', '#a4dcf0', '#ffffff'], t: ['#a08c50', '#ccb870', '#ece0a4', ['#ffffff']], rk: ['#b0acb8', '#585868'], sky: ['#7c9cc4', '#e8f0f8'], fx: 'snow', walls: ['peak', 'andpeak'], props: ['cairn', 'llama', 'snowpine', 'cairn', 'bones'], back: ['cabin', 'cabin2', 'peak'], pyre: 1, village: { houses: ['cabin', 'cabin2'], n: 3, folk: 'dwarf', doors: ['Smoke from the roof, wool over the door. Somebody is playing a flute, badly and happily.', 'A bowl of something hot has been left out for whoever passes.'], say: [['Aunt Sunniva', 'You are the second visitor this winter. The first was also you, I think. It is the snow.'], ['Wayra', 'The wind has a name up here. I will not tell you what it is. It would hear.']] },
+    rivals: [['Illari', 'Nobody comes this far without wanting a bout.', 'Warm work! Thank you.'], ['Skadi', 'I have been talking to a cairn for a week. Fight me.', 'The cairn is going to hear about this.']], f: 'Keep the peaks on your right going out, and on your left coming home. If there are no peaks, sit down.', song: [9, 66, 'min'] },
+  foothills: { n: 'Cloudfoot Forest', wind: .25, dense: .15, g: ['#6ca878', '#52906c', '#94c48c'], p: ['#d8c49c', '#b09c78'], l: ['#2f7c9c', '#50a8c0', '#e0f8f4'], t: ['#1c6450', '#3c8c60', '#78b878', ['#ffffff', '#e88ac8']], rk: ['#a89488', '#5c4c48'], sky: ['#6cb0d8', '#e4f0e8'], fx: 'leaf', walls: ['mosspine', 'snowpine'], props: ['mosspine', 'fern', 'snowpine', 'mosspine', 'stump', 'cairn'], back: ['cabin2', 'mosspine', 'mosspine'], pyre: 1, village: { houses: ['cabin2', 'dwarfhouse3'], n: 3, folk: 'dwarf', doors: ['Wood stacked to the eaves and a saw still warm.', 'A sign: TOYS MENDED. TREES NOT.'], say: [['Halla', 'The city drops things. Mostly hats. I sell them back on market day.'], ['Oskar', 'Every goat and top in Highmarket was a tree down here first. I like to think they remember.']] },
+    f: 'Two ladders go up to the city from here. The eastern one is longer, or it may be that I am shorter.', song: [5, 86, 'dor'] },
+}, { // the central mountain. l: a sea of clouds
   steps: { n: 'The Long Climb', g: ['#a8b088', '#8c9478', '#c4c8a0'], p: ['#ecd8ac', '#c8ac80'], l: ['#a8c4e4', '#d0e4f8', '#ffffff'], t: ['#4c7858', '#74a068', '#a8c880', ['#ffffff', '#f6cf5b']], rk: ['#b4a49c', '#6c6068'], sky: ['#78b4e8', '#e4f0fc'], fx: 'leaf', walls: ['peak', 'snowpine'], props: ['snowpine', 'moonrock', 'snowpine'], song: [2, 92, 'dor'] },
   cloudbreak: { n: 'Cloudbreak', g: ['#b0b4c4', '#969cb0', '#ccd0dc'], p: ['#e4dce0', '#bcb0b8'], l: ['#a8c4e4', '#d0e4f8', '#ffffff'], t: ['#5c7c90', '#88a8b4', '#bcd4d8', ['#ffffff']], rk: ['#a4a8bc', '#5c6078'], sky: ['#5c98d8', '#dcecfc'], fx: 'snow', walls: ['peak', 'snowpine'], props: ['snowpine', 'moonrock', 'crystal'], song: [4, 84, 'min'] },
   summit: { n: 'The Summit', g: ['#f0f4fc', '#d4deee', '#ffffff'], p: ['#ccc4d4', '#a8a0b4'], l: ['#98a8d8', '#c8d4f4', '#ffffff'], t: ['#6c88a8', '#a0b8d0', '#e0ecf8', ['#ffffff', '#b8d4ff']], rk: ['#9ca4c0', '#545874'], sky: ['#3c5ca8', '#d4dcf8'], fx: 'snow', walls: ['peak', 'peak'], props: ['moonrock', 'crystal'], song: [9, 76, 'phr'] },
 });
-const WORLD = [
-  ['woods', 'meadow', 'castle', 'wyrmridge', 'bazaar'],
+const WORLD = [ // null is open sea; the two northern rows belong to the dwarves' mountain
+  [null, null, null, null, 'tops'],
+  [null, null, 'puna', 'terraces', 'bazaar'],
+  ['woods', 'meadow', 'castle', 'wyrmridge', 'foothills'],
   ['jungle', 'archive', 'hub', 'springs', 'coffee'],
   ['observatory', 'caldera', 'wharf', 'reef', 'rustworks'],
 ];
 const CLIMB = ['summit', 'cloudbreak', 'steps']; // inside the mountain at the centre: one tall area, listed from the top down
-const LANDS = [...WORLD.flat(), ...CLIMB];
+const LANDS = [...WORLD.flat().filter(Boolean), ...CLIMB];
+// How high each land lies. The dwarves' mountain and the central one climb in tiers (to 9 and beyond); the rest roll gently, on the same scale.
+const HEIGHT = { observatory: 6, rustworks: 4, woods: 3, caldera: 4, coffee: 3.5, castle: 2.5, jungle: 2.5, archive: 2, foothills: 3.5, wyrmridge: 3, meadow: 1.5, springs: 1.5, hub: 1.2, reef: .8, wharf: .5 }, HILL = .9;
 const HOME = Object.fromEntries(Object.entries(BIOMES).filter(([, b]) => b.sp).map(([k, b]) => [b.sp, k]));
 
 // ---------- Rarity: how many there are, how far they roam, how hard they are to win over ----------
@@ -158,9 +168,10 @@ const WAYS = {
   verdrake: ['legendary', 1.3, 'land', 'wild', 'caldera'],
 };
 for (const k in WAYS) { const [rar, sz, hab, mood, roam] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home: HOME[k], roam: roam.split(' ') }); }
+for (const [id, list] of [['terraces', 'tinwick shagroot baristowl grumbeard'], ['tops', 'tomewing tinwick grumbeard regalion'], ['puna', 'tomewing tinwick shagroot grumbeard verdrake'], ['foothills', 'shagroot bubbird tomewing bloomonitor baristowl posybelle']]) for (const k of list.split(' ')) DEX[k].roam.push(id);
 DEX.shagroot.girth = .68; // its floating lights are wider than it is
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
-const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
+const FAUNA = Object.fromEntries(WORLD.flat().filter(Boolean).map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
 for (const id of CLIMB) FAUNA[id] = ALL.filter(k => ['tomewing', 'grumbeard', 'clawnival', 'posybelle', 'umbrasol', 'regalion', 'verdrake'].includes(k)); // only the scarcer ones live up there
 /** Draw a species from a land's visitors, the rarer the less often. */
 const visitor = (id, pool = FAUNA[id].filter(k => DEX[k].home !== id)) => { const w = k => RAR(k).w * (lit('keen') && RAR(k).worth > 1.5 ? 2.2 : 1); let r = Math.random() * pool.reduce((a, k) => a + w(k), 0); return pool.find(k => (r -= w(k)) < 0) || pool[0]; };
@@ -178,6 +189,8 @@ const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, w
 };
 
 const ITEMS = {
+yak: { n: 'Wind-up Yak', cost: 90, d: 'A toy for bouts. The other side cannot stop watching it, and loses two turns.', toy: 1 },
+  top: { n: 'Humming Top', cost: 70, d: 'A toy for bouts. It settles a wild creature: 10% easier to invite, up to twice.', toy: 1 },
   phial: { n: 'Star Phial', cost: 60, d: 'Bottled night sky. Restores 5 mana to your staff.', mana: 5 },
   tonic: { n: 'Tonic', cost: 50, d: 'Restores 40 health.', heal: 40 },
   feast: { n: 'Picnic', cost: 140, d: 'Restores all health and clears scorch and daze.', heal: 999 },

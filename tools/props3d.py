@@ -573,3 +573,90 @@ def bridge(m, L=5.2, W=2.3, A=.34):
 def _(m, v): bridge(m)
 @model('bridge2')
 def _(m, v): bridge(m.at(0, 0, 0, 1, math.pi / 2))
+
+# ------------------------------------------------------------------ the dwarven capital and its mountain
+CREAM_, BLUE_, RED_, GREEN_ = ('#fff4e0', '#e0c4a0'), ('#4f8cd0', '#34588c'), ('#e0505e', '#98303f'), ('#58b080', '#2c6c58')
+def crystal(m, x, y, z, k, c='#9ae8ff', b='#4f9ce0'): m.at(x, y, z, k).hull([(-.16, 0, 0), (.16, 0, 0), (0, 0, .16), (0, 0, -.16), (-.2, .5, 0), (.2, .5, 0), (0, .5, .2), (0, .5, -.2), (0, .95, 0)], 'plain', c, b, bevel=.02, glow=.75)
+@model('staffhall')
+def _(m, v):  # the staffwright: three blue roofs and a staff as tall as the house
+    m.fine = .8; stonehouse(m, 3.5, 1.5, 2.1, CREAM_, BLUE_, 3, roofc=('#4f7fd0', '#2c4a8c')); m.box(0, 0, 0, 3.9, .2, 2.6, 'stone', '#d4c4b0', '#8c7c74')
+    for s in (-1, 1):
+        m.tube([(s * 1.55, 0, 1.22), (s * 1.6, 1.3, 1.22), (s * 1.5, 2.5, 1.2)], [.11, .09, .08], 'bark', '#b0764c', '#6c4430'); crystal(m, s * 1.5, 2.5, 1.2, .8); [m.tube([(s * 1.5, 2.45, 1.2), (s * 1.5 + k * .26, 2.72, 1.2), (s * 1.5 + k * .2, 3.1, 1.2)], [.05, .05, .02], 'bark', '#c88c5c') for k in (-1, 1)]
+    m.box(0, 1.22, 1.16, 1.2, .5, .1, 'plank', '#e0b078', '#9c6c48'); crystal(m, 0, 1.28, 1.24, .4, '#ffe27a', '#f0a03e'); flags(m, (-1.7, 2.0, 1.0), (1.7, 2.0, 1.0), 14, .2, .17)
+def gearwheel(m, x, y, z, r, c='#ffd04e', cb='#b87c34'):
+    q = m.at(x, y, z, 1, 0, 0, math.pi / 2); q.lathe([(r, .07), (r, -.07)], 'gold', c, cb, seg=14); [m.box(x + math.cos(i * TAU / 8) * r, y + math.sin(i * TAU / 8) * r - .07, z, .15, .15, .13, 'gold', c, cb, bevel=.02) for i in range(8)]; m.blob(x, y, z + .08, r * .3, r * .3, .05, 'plain', '#8c5a3c', sub=1, jitter=0)
+@model('toyworks')
+def _(m, v):  # toy makers and tinkerers: a house you could wind up
+    m.fine = .8; stonehouse(m, 3.3, 1.45, 2.1, ('#ffc86a', '#e09048'), RED_, 2, roofc=('#58b88c', '#2c7460')); gearwheel(m, -1.28, 1.55, 1.14, .42); gearwheel(m, -.66, 1.2, 1.14, .26, '#e8eef8', '#8c94b0'); gearwheel(m, 1.2, 1.5, 1.14, .36, '#ff9a5c', '#b85c38')
+    m.tube([(0, 2.55, 0), (0, 3.15, 0)], .09, 'metal', '#e8eef8', '#9098b0'); [m.at(s * .34, 3.35, 0, 1, 0, 0, math.pi / 2).lathe([(.32, .06), (.32, -.06)], 'gold', '#ffe08a', '#c08a3c', seg=12) for s in (-1, 1)]  # the key
+    for i, c in enumerate(('#e0505e', '#4f8cd0', '#ffd04e', '#58b080')): x = (-1.5, -.95, .95, 1.5)[i]; m.box(x, 0, 1.45, .28, .3, .24, 'plain', c, bevel=.04); m.blob(x, .42, 1.45, .13, .13, .12, 'plain', '#ffe0c0', sub=1, jitter=0); m.lathe([(.01, .24), (.13, 0)], 'plain', c, x=x, y=.5, z=1.45, seg=7)
+@model('inn')
+def _(m, v):
+    m.fine = .8; stonehouse(m, 3.4, 1.5, 2.1, ('#f0d8b8', '#c8a080'), RED_, 2, roofc=('#e0684c', '#8c3438')); m.box(1.1, 2.0, -.4, .42, 1.1, .42, 'brick', '#d0a088', '#94685c')
+    for x in (-1.35, -.55, .55, 1.35): paperlantern(m, x, 1.28, 1.34, ('#ffb24a', '#ff6a50')[int(x > 0)], .16)
+    for x in (-1.45, 1.45): m.lathe([(.26, .46), (.3, .25), (.25, 0)], 'plank', '#c88c5c', '#84583c', x=x, z=1.35, seg=9); m.blob(x, .52, 1.35, .24, .07, .24, 'snow', '#ffffff', sub=1)
+def stupa(m, k=1):
+    m.box(0, 0, 0, 2.0 * k, .3 * k, 2.0 * k, 'stone', '#f0e8dc', '#b4a498'); m.box(0, .3 * k, 0, 1.6 * k, .25 * k, 1.6 * k, 'stone', '#fff8ec', '#c4b4a4'); m.lathe([(.05 * k, 1.35 * k), (.5 * k, 1.25 * k), (.72 * k, .95 * k), (.7 * k, .55 * k)], 'plain', '#fffdf4', '#d8ccc4', seg=14)
+    m.box(0, 1.3 * k, 0, .5 * k, .4 * k, .5 * k, 'gold', '#ffe08a', '#c08a3c'); [m.box(s * .11 * k, 1.5 * k, .26 * k, .1 * k, .06 * k, .03 * k, 'plain', '#3458a0', bevel=0) for s in (-1, 1)]
+    for i in range(7): r = (.3 - i * .035) * k; m.lathe([(r * .8, .1 * k), (r, 0)], 'gold', '#ffd76a', '#b87c34', y=(1.7 + i * .11) * k, seg=9)
+    m.blob(0, 2.58 * k, 0, .07 * k, .12 * k, .07 * k, 'gold', '#fff0b0', sub=1, jitter=0, glow=.6)
+@model('bellhall')
+def _(m, v):  # the monastery: a great white stupa between two bell towers
+    stupa(m.at(0, .15, -.1), 1.3); m.box(0, 0, .1, 3.9, .18, 2.7, 'stone', '#dcd0c4', '#948880')
+    for s in (-1, 1):
+        for x in (-.3, .3):
+            for z in (-.3, .3): m.box(s * 1.5 + x, .15, .75 + z, .11, 1.25, .11, 'plank', *RED_)
+        m.hull([(s * 1.5 + a * .55, 1.4, .75 + b * .55) for a in (-1, 1) for b in (-1, 1)] + [(s * 1.5 + a * .22, 1.85, .75 + b * .22) for a in (-1, 1) for b in (-1, 1)], 'shingle', '#4f7fd0', '#2c4a8c'); m.lathe([(.05, .5), (.15, .42), (.2, .12), (.27, 0)], 'gold', '#ffd76a', '#a8702c', x=s * 1.5, y=.75, z=.75, seg=10); flags(m, (0, 3.4, -.1), (s * 1.9, .5, 1.25), 15, .35, .2)
+@model('chorten')
+def _(m, v):
+    stupa(m, .88); [flags(m, (0, 2.1, 0), (s * .95, .3, .8), 8, .15, .15) for s in (-1, 1)]
+@model('cabin', 'cabin2')
+def _(m, v):  # a lonely adobe cabin: thatch, snow, one lit window
+    w, h = ((1.55, .95), (1.35, .85))[v]; m.hull([(sx * w * .54, 0, sz * .6) for sx in (-1, 1) for sz in (-1, 1)] + [(sx * w * .48, h, sz * .52) for sx in (-1, 1) for sz in (-1, 1)], 'bumps', ('#e8b888', '#f0d8bc')[v], ('#a87454', '#b89478')[v], bevel=.05); m.gable(0, h - .04, 0, w, .75, 1.1, '#e0bc74', '#a07c48', t='thatch', over=.2, wall=('bumps', '#d8a878', '#a87454'))
+    for s in (-1, 1): m.blob(s * w * .24, h + .5, .2, w * .26, .1, .3, 'snow', '#ffffff', '#dce8f4', sub=2)
+    m.blob(0, h + .78, 0, w * .5, .08, .16, 'snow', '#ffffff', sub=2); m.hull([(-.2, 0, .55), (.2, 0, .55), (.16, .62, .55), (-.16, .62, .55), (-.2, 0, .68), (.2, 0, .68), (.16, .62, .64), (-.16, .62, .64)], 'plank', *(BLUE_, RED_)[v]); m.front(w * .32, .36, .605, .22, .24, 'window', glow=.7)
+    for i in range(5): m.at(-.62 - (i % 3) * .01, .07 + (i // 3) * .13, .74 + (i % 3) * .13 - (i // 3) * .06, 1, 0, math.pi / 2).lathe([(.065, .22), (.065, -.22)], 'rings', '#d8a070', '#8c5c40', seg=6)
+@model('mart', 'mart2', 'mart3')
+def _(m, v):  # bright market stalls: cloth, fruit, toys
+    a, b = (('#ff6a7c', '#ffe06a'), ('#4fb8e0', '#fff4e0'), ('#b070e0', '#ffb04e'))[v]
+    for x in (-.85, .85): m.box(x, 0, .34, .08, 1.35, .08, 'plank', WOOD); m.box(x, 0, -.34, .08, 1.7, .08, 'plank', WOOD)
+    for i in range(6): x = -.95 + i * .38; m.quad((x - .19, 1.76, -.5), (x + .19, 1.76, -.5), (x + .19, 1.34, .62), (x - .19, 1.34, .62), 'fabric', (a, b)[i % 2], th=30); m.quad((x - .19, 1.34, .62), (x + .19, 1.34, .62), (x + .14, 1.14, .64), (x - .14, 1.14, .64), 'fabric', (a, b)[i % 2])
+    m.box(0, 0, .12, 1.8, .5, .56, 'plank', '#d8985c', '#98604a'); m.box(0, 0, -.38, 1.75, 1.2, .07, 'fabric', b, a, bevel=0)
+    for i in range(9):
+        x = -.72 + i * .18; c = ('#e0505e', '#ffd04e', '#4fb46a', '#3f8cd8', '#ff9a4e')[(i + v) % 5]
+        if v == 0: m.at(x, .56, .14, 1, 0, 0, math.pi / 2).lathe([(.08, .22), (.08, -.22)], 'stripe' if i % 2 else 'fabric', c, seg=8)
+        elif v == 1: m.blob(x, .58, .05 + (i % 3) * .12, .1, .1, .1, 'plain', c, sub=1, jitter=0)
+        else: m.box(x, .5, .14, .12, .16, .12, 'plain', c, bevel=.02); m.blob(x, .73, .14, .07, .07, .07, 'plain', '#ffe0c0', sub=1, jitter=0)
+    paperlantern(m, -.85, 1.12, .66, '#ffb24a', .12); paperlantern(m, .85, 1.12, .66, '#ff6a50', .12)
+@model('brazier')
+def _(m, v): m.lathe([(.2, .62), (.12, .4), (.24, .05), (.28, 0)], 'stone', '#c8b8a8', '#80706c', seg=8); m.lathe([(.28, .2), (.34, .18), (.2, 0)], 'metal', '#8c7468', '#4c3c40', y=.6, seg=9); m.blob(0, .78, 0, .22, .09, .22, 'lava', '#ffc060', '#e05020', sub=1, glow=1)
+@model('pyre')
+def _(m, v):  # a great beacon fire, cold until somebody lights it; the game adds the flames
+    m.lathe([(.78, .34), (.86, .3), (.95, 0)], 'brick', '#d4c4b4', '#8c7c78', seg=12)
+    for i in range(8): a = i * TAU / 8; m.tube([(math.sin(a) * .58, .34, math.cos(a) * .58), (math.sin(a) * .08, 1.25, math.cos(a) * .08)], [.1, .07], 'bark', '#a87450', '#5c4038')
+    for i in range(4): a = i * TAU / 4 + .4; m.tube([(math.sin(a) * .5, .42 + i * .05, math.cos(a) * .5), (-math.sin(a) * .5, .46 + i * .05, -math.cos(a) * .5)], .09, 'rings', '#c08c5c', '#6c4834')
+@model('flagline')
+def _(m, v): [m.tube([(s * 2.9, 0, 0), (s * 2.9, 2.7, 0)], .06, 'bark', '#c08858', '#7c5040') for s in (-1, 1)]; [m.blob(s * 2.9, 2.74, 0, .1, .1, .1, 'gold', '#ffe08a', sub=1) for s in (-1, 1)]; flags(m, (-2.9, 2.62, 0), (2.9, 2.62, 0), 18, .5, .3); flags(m, (-2.9, 2.3, .05), (2.9, 2.3, .05), 18, .5, .26)
+@model('prayerwheel')
+def _(m, v):
+    m.box(0, 0, 0, .95, .16, .5, 'stone', '#d4c4b4', '#8c7c78'); [m.box(x, .1, 0, .08, 1.15, .08, 'plank', *RED_) for x in (-.42, .42)]; m.hull([(a * .58, 1.2, b * .34) for a in (-1, 1) for b in (-1, 1)] + [(a * .36, 1.42, b * .1) for a in (-1, 1) for b in (-1, 1)], 'shingle', '#4f7fd0', '#2c4a8c')
+    for x in (-.2, .2): m.lathe([(.05, .78), (.15, .72), (.15, .18), (.05, .12)], 'gold', '#ffd76a', '#b06c34', x=x, y=.16, seg=10)
+@model('parapet')
+def _(m, v): m.box(0, 0, 0, 1.04, .46, .42, 'brick', '#dcc8ac', '#94806f', bevel=.04); m.box(0, .44, 0, 1.06, .1, .5, 'stone', '#f0e4d4', '#a89888', bevel=.03); m.blob(.1, .55, 0, .34, .05, .18, 'snow', '#ffffff', sub=1)
+@model('plan')
+def _(m, v): [m.box(x, 0, 0, .1, 1.25, .1, 'plank', WOOD) for x in (-.5, .5)]; m.box(0, .5, .04, 1.2, .8, .08, 'plank', '#e0b078', '#a87850'); m.box(0, .58, .09, 1.02, .64, .02, 'page', '#fff4dc', bevel=0); [m.box(x, y, .11, .14, .1, .01, 'plain', c, bevel=0) for x, y, c in ((-.3, .95, '#e0505e'), (.05, .75, '#4f8cd0'), (.3, .98, '#58b080'), (-.2, .68, '#ffb04e'))]; m.gable(0, 1.28, 0, 1.3, .22, .4, '#e0684c', '#8c3438', over=.06)
+def ladder(m, h, l, n, w=2.0):
+    """A timber stair leaning on the cliff, top at the back."""
+    for i in range(n): t = (i + .5) / n; m.box(0, h * (i + 1) / n - .09, l / 2 - t * l, w * .94, .1, l / n * .95, 'plank', ('#d8a468', '#c48c56')[i % 2], '#845840', bevel=.02)
+    for s in (-1, 1):
+        x = s * w / 2; m.tube([(x, -.05, l / 2), (x, h - .1, -l / 2)], .1, 'bark', '#a87048', '#6c4634'); m.tube([(x, .62, l / 2), (x, h + .6, -l / 2)], .05, 'fabric', '#f4e0b8', '#c8a878', seg=5)
+        for k in range(5): t = k / 4; m.box(x, h * t - .1, l / 2 - l * t, .12, .8, .12, 'bark', '#b87c50', '#7c5038', bevel=.02)
+        m.tube([(x * .9, 0, l / 2 - l * .55), (x * .9, h * .55, l / 2 - l * .55)], .08, 'bark', '#94643f', '#5c3c30')
+@model('ladder4')
+def _(m, v): ladder(m, 4, 4, 14)
+@model('ladder35')
+def _(m, v): ladder(m, 3.5, 4, 12)
+@model('steps15')
+def _(m, v):
+    for i in range(7): m.box(0, 0, 1.5 - (i + .5) * 3 / 7, 2.1, 1.5 * (i + 1) / 7, 3 / 7 + .01, 'stone', '#f0e0c8', '#b09c88', bevel=.02)
+    for s in (-1, 1): m.hull([(s * 1.05 + a * .14, y, z) for a in (-1, 1) for y, z in ((0, 1.55), (.3, 1.55), (1.8, -1.5), (0, -1.5))], 'brick', '#dcc8ac', '#94806f')
