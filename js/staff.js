@@ -1,10 +1,18 @@
 'use strict';
-// The staff: one per character, never used up. It runs on mana, holds one core at a time, invites wild
+// The staff: one per character, never used up. It runs on mana, invites wild
 // creatures in bouts, and grows along the Star Path, a constellation of ancestors and past adventurers.
-const STAFF = { frodo: 'Twigwood Staff', laszlo: 'Hornclaw Staff', taimal: 'Nighteye Staff', smerz: 'Flaskcrook Staff' };
+// Each character's own staff: n name, c colour of its light, d what it does, add % to every invitation while `at(land)` holds.
+// flat: the starting odds for every creature, whatever its difficulty or health; only stars add to them.
+const STAFF = {
+  frodo: { n: 'Forest Acorn Staff', c: '#ffd070', add: 15, at: w => w === 'woods', d: 'Creatures in the forest of Toadstool Underwood are 15% easier to invite.' },
+  laszlo: { n: 'Hornclaw Staff', c: '#ffc850', add: 15, at: () => Game.save.money > 100, d: 'While you carry more than 100 buttons, creatures are 15% easier to invite.' },
+  taimal: { n: 'Dark Staff', c: '#c890ff', add: 15, at: w => !!(BIOMES[w].night || BIOMES[w].dark), d: 'Creatures are 15% easier to invite wherever it is dark: Evernight Forest and Eclipse Caldera.' },
+  smerz: { n: 'Flaskcrook Staff', c: '#7fe0d0', flat: 50, d: 'Every creature starts at 50%, whatever its difficulty or health. Stars add to that.' },
+};
+const myStaff = () => STAFF[Game.save.hero] || { n: 'Wayfarer Staff', c: '#f6cf5b', add: 0, at: () => false, d: '' };
 // id: [cost, what it is called, what it does, kind]   kinds: bond (stronger invitations), skill (used in bouts), world (used while roaming), gift (always on)
 const STARS = {
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => ['b' + n, [n < 5 ? 1 : 2, 'Bond ' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n - 1], 'Every invitation is 6% more likely to be accepted.', 'bond']])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => ['b' + n, [n < 5 ? 1 : 2, 'Bond ' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n - 1], 'Every invitation is 9% more likely to be accepted.', 'bond']])),
   crown: [3, 'The Last Star', 'Your staff never fails, and asking costs no mana. Any creature, at any health, comes along the first time.', 'bond'],
   mend: [1, 'Mending Light', 'Staff skill. 2 mana. Restores 40% of your creature\'s health.', 'skill'],
   spark: [1, 'Falling Spark', 'Staff skill. 1 mana. Takes a quarter of the foe\'s full health, but never the last of it.', 'skill'],
@@ -38,7 +46,7 @@ const KIN = {
 const STAR_IDS = Object.keys(STARS), kinOf = id => { const i = STAR_IDS.indexOf(id), h = Game.save.hero, [n, d] = KIN[KIN[h] ? h : Object.keys(KIN)[i % 4]][i].split('|'); return { n, d }; };
 const staff = () => Game.save.staff, lit = id => !!Game.save.staff?.nodes[id], bonds = () => ROAD.slice(0, 8).filter(lit).length;
 const STAFF_MAX = 45, staffNeed = lv => Math.round(22 + 4.6 * lv); // 44 points light every star
-const newStaff = () => ({ lv: 1, xp: 0, pts: 0, nodes: { b1: 1 }, mana: 6, core: 'hazel', cores: { hazel: 1 } });
+const newStaff = () => ({ lv: 1, xp: 0, pts: 0, nodes: { b1: 1 }, mana: 6 });
 /** Feed the staff. Returns how many star points that earned. */
 function growStaff(n, S = Game.save) { const f = S.staff; let won = 0; f.xp += Math.round(n); while (f.lv < STAFF_MAX && f.xp >= staffNeed(f.lv)) { f.xp -= staffNeed(f.lv); f.lv++; f.pts++; won++; } if (f.lv >= STAFF_MAX) f.xp = 0; return won; }
 const starNews = won => won ? ` Your staff shines brighter: ${won > 1 ? won + ' star points' : 'a star point'} for the Star Path.` : '';
@@ -48,24 +56,6 @@ const DIFF = { bubbird: 14, shagroot: 18, bowlerfin: 20, tinwick: 24, tomewing: 
 const difficulty = m => Math.min(95, DIFF[m.sp] + Math.min(10, Math.floor(m.lv / 4)) + (m.alpha ? 8 : 0));
 const diffChip = d => `<span class="chip" style="--c:${d < 25 ? '#4f7f3c' : d < 45 ? '#8a7420' : d < 65 ? '#b8622a' : d < 80 ? '#b03d4b' : '#73599b'}">${d}% ${d < 25 ? 'Easy' : d < 45 ? 'Fair' : d < 65 ? 'Hard' : d < 80 ? 'Fierce' : 'Mythic'}</span>`;
 
-// ---------- Cores: one sits in the staff at a time. pow helps every invitation, kin adds more for those types ----------
-const CORES = {
-  hazel: { n: 'Hazel Core', pow: 0, cost: 0, need: 0, c: ['#a8703c', '#6a4026', '#f6cf5b'], d: 'The one your staff came with. Slightly bent, entirely loyal.' },
-  willow: { n: 'Willow Core', pow: 5, kin: ['Tide', 'Leaf', 'Revel'], cost: 400, need: 1, c: ['#9ac06a', '#4f7f3c', '#8fe0c0'], d: 'Supple and kind.' },
-  iron: { n: 'Ironroot Core', pow: 5, kin: ['Ember', 'Steel', 'Mystic'], cost: 400, need: 1, c: ['#9aa2b4', '#565c70', '#ff8a4a'], d: 'Heavy, stubborn and fireproof.' },
-  moon: { n: 'Moonsilver Core', pow: 14, cost: 1400, need: 5, c: ['#e4e8fc', '#8c90c0', '#b8a4fc'], d: 'Cold to the touch. Hums at night.' },
-  star: { n: 'Starcore', pow: 22, cost: 3200, need: 10, c: ['#5a4496', '#2c2058', '#ffe27a'], d: 'There is a small, patient star inside.' },
-};
-const KINPOW = 8, core = () => CORES[staff().core] || CORES.hazel, corePow = sp => core().pow + (core().kin?.includes(DEX[sp].t) ? KINPOW : 0);
-const coreArt = {};
-/** A cut gem in its setting, 16 x 16. */
-function corePic(k) { if (!coreArt[k]) coreArt[k] = art(16, 16, p => { const [a, b, g] = CORES[k].c; p.poly([8, 1, 14, 6, 8, 14, 2, 6], g); p.in(() => { p.poly([8, 1, 2, 6, 8, 6], '#ffffff'); p.poly([14, 6, 8, 6, 8, 14], b); p.rect(5, 6, 3, 1, a); }); p.rect(6, 13, 4, 2, a); }); return coreArt[k]; }
-const coreImg = k => `<img class="core" src="${corePic(k).toDataURL()}" alt="">`;
-const coreNote = k => { const w = CORES[k]; return `+${w.pow}% to every invitation${w.kin ? `, +${w.pow + KINPOW}% for ${w.kin.join(', ')}` : ''}. ${w.d}`; };
-async function coreMenu() {
-  const f = staff(), ks = Object.keys(CORES); let s = ks.indexOf(f.core); for (;;) { const i = await UI.pick({ title: `Staff cores <span class="coin">${Math.floor(f.mana)} / ${maxMana()} mana</span>`, start: s, cls: 'cores', items: ks.map(k => ({ html: `${coreImg(k)}<span class="grow"><strong>${CORES[k].n}</strong><span class="small">${f.core === k ? 'In your staff' : f.cores[k] ? 'In your pack' : 'Sold at the Button Counter'}</span></span><b>+${CORES[k].pow}%</b>`, off: !f.cores[k] })), note: i => coreNote(ks[i]) }); if (i < 0) return; s = i; f.core = ks[i]; Sound.fx('bind'); Game.store(); }
-}
-
 // ---------- Mana: spent by the staff, returned by walking, lanterns and Star Phials ----------
 const maxMana = () => 6 + (lit('deep') ? 4 : 0), fillMana = () => { if (staff()) staff().mana = maxMana(); };
 function walkMana(d) { const f = staff(), m = maxMana(); if (f.mana < m) f.mana = Math.min(m, f.mana + d * (lit('trickle') ? 2 : 1) / 28); }
@@ -74,7 +64,7 @@ const pips = (n, m) => `<span class="mana" role="img" aria-label="Mana ${n} of $
 /** The odds of an invitation, and every number that goes into them. */
 function odds(m, { hush = 0, grand = false } = {}) {
   if (lit('crown')) return { c: 100, parts: [['The Last Star', 0]] }; const frac = m.hp / maxHp(m), base = difficulty(m), parts = [], p = (n, v) => { if (Math.round(v)) parts.push([n, Math.round(v)]); };
-  p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 6); p(core().n, corePow(m.sp)); if (m.st) p(ST[m.st], 10 + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
+  const flat = myStaff().flat; if (flat) p(myStaff().n, flat - 100); else p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); if (!flat) p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 9); if (Bout.where && myStaff().at?.(Bout.where)) p(myStaff().n, myStaff().add); if (m.st) p(ST[m.st], (flat ? 0 : 10) + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
   return { c: clamp(100 + parts.reduce((a, q) => a + q[1], 0), 3, 97), parts };
 }
 const oddsNote = o => lit('crown') ? 'The Last Star is lit. Nothing can refuse.' : `<span class="odds">${[['Start', 100], ...o.parts].map(([n, v], i) => `<span>${n} <b class="${v < 0 ? 'm' : 'p'}">${i && v > 0 ? '+' : ''}${v}</b></span>`).join('')}</span>`;
@@ -143,7 +133,7 @@ function skyMenu() {
     const label2 = () => { box.querySelector('.wide').textContent = Sky.wide ? 'Closer' : 'Whole sky'; };
     const show = () => {
       const f = staff(), id = Sky.sel, [cost, n, d, kind] = STARS[id], k = kinOf(id), on = lit(id), can = canLight(id), full = f.lv >= STAFF_MAX;
-      box.querySelector('.who').innerHTML = `<b>${STAFF[Game.save.hero] || 'Wayfarer Staff'}</b> <span>level ${f.lv}</span><span class="xp"><i style="width:${full ? 100 : f.xp / staffNeed(f.lv) * 100}%"></i></span><span class="pts">${f.pts} star point${f.pts === 1 ? '' : 's'}</span>`;
+      box.querySelector('.who').innerHTML = `<b>${myStaff().n}</b> <span>level ${f.lv}</span><span class="xp"><i style="width:${full ? 100 : f.xp / staffNeed(f.lv) * 100}%"></i></span><span class="pts">${f.pts} star point${f.pts === 1 ? '' : 's'}</span>`;
       const say = on ? 'Alight' : !can ? 'Light a neighbouring star first' : f.pts < cost ? `Needs ${cost} star point${cost > 1 ? 's' : ''}` : '';
       box.querySelector('.card').innerHTML = `<p class="kin"><b>${k.n}</b>, ${k.d}.</p><div class="what"><span class="tag ${kind}">${{ bond: 'Bond', skill: 'Skill', world: 'Roaming', gift: 'Passive' }[kind]}</span>${icon(id)}<strong>${n}</strong><p>${d}${kind === 'bond' && id !== 'crown' ? ` <em>${bonds()} of 8 lit.</em>` : ''}</p></div>${say ? `<span class="state">${say}</span>` : `<button class="go">Light it (${cost})</button>`}`;
       const go = box.querySelector('.go'); if (go) go.onclick = light;

@@ -31,7 +31,7 @@ Bout.burst = (k, kind, n = 12) => { const L = Bout.layout(Game.W, Game.H), [x, y
 function boutHud() {
   for (const k of ['foe', 'me']) {
     const e = $('#' + k + 'box'), s = Bout.side[k]; if (!s || !s.m || !s.shown) { e.hidden = true; continue; } const m = s.m; e.hidden = false;
-    e.innerHTML = `<span class="row"><strong>${m.alpha ? 'Alpha ' : ''}${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${k === 'me' ? m.hp + ' / ' + maxHp(m) : Game.save.caught[m.sp] && Bout.wild ? 'Befriended' : Bout.wild ? RAR(m.sp).n : ''}</span><span>${ST[m.st] || ''}</span>${chip(DEX[m.sp].t)}</span>${k === 'foe' && Bout.wild ? `<span class="row small bindrow"><span>Difficulty <b>${difficulty(m)}%</b></span><span>Invite <b>${odds(m, { hush: Bout.hush }).c}%</b></span></span>` : ''}${k === 'me' ? `<span class="xp"><i style="width:${m.xp / xpNeed(m.lv) * 100}%"></i></span>` : ''}`;
+    e.innerHTML = `<span class="row"><strong>${m.alpha ? 'Alpha ' : ''}${DEX[m.sp].n}</strong><span>Lv ${m.lv}</span></span>${bar(m)}<span class="row small"><span>${k === 'me' ? m.hp + ' / ' + maxHp(m) : Game.save.caught[m.sp] && Bout.wild ? 'Befriended' : Bout.wild ? RAR(m.sp).n : ''}</span><span>${ST[m.st] || ''}</span></span>${k === 'foe' && Bout.wild ? `<span class="row small bindrow"><span>Difficulty <b>${difficulty(m)}%</b></span><span>Invite <b>${odds(m, { hush: Bout.hush }).c}%</b></span></span>` : ''}${k === 'me' ? `<span class="xp"><i style="width:${m.xp / xpNeed(m.lv) * 100}%"></i></span>` : ''}`;
   }
 }
 async function setHp(s, v) { const from = s.m.hp, to = clamp(Math.round(v), 0, maxHp(s.m)); await Fx.tween(320, p => { s.m.hp = Math.round(from + (to - from) * p); boutHud(); }); s.m.hp = to; }
@@ -62,20 +62,20 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
     let dealt = 0;
     if (pow) {
       const L = Bout.layout(Game.W, Game.H), [x0, y0] = L[f], [x1, y1] = L[g]; Sound.fx('cast');
-      for (let i = 0; i < 14; i++) Bout.parts.push({ k: TYPEFX[t], x: x0 + rnd(40) - 20, y: y0 - 40 - rnd(40), X: x1 + rnd(60) - 30, Y: y1 - 20 - rnd(60), t: -i * .022 / SPEED, d: .38 / SPEED, arc: 30 });
+      for (let i = 0; i < 14; i++) Bout.parts.push({ k: t, x: x0 + rnd(40) - 20, y: y0 - 40 - rnd(40), X: x1 + rnd(60) - 30, Y: y1 - 20 - rnd(60), t: -i * .022 / SPEED, d: .38 / SPEED, arc: 30 });
       await wait(420);
-      const e = effect(t, DEX[d.m.sp].t), crit = Math.random() < .06;
-      dealt = ((2 * a.m.lv / 5 + 2) * pow * stat(a.m, 1) * stageMul(a.mod.atk) / (stat(d.m, 2) * stageMul(d.mod.def)) / 50 + 2) * (t === DEX[a.m.sp].t ? 1.25 : 1) * e * (crit ? 1.5 : 1) * (.86 + Math.random() * .14);
-      if (d === me && Bout.ward > 0) dealt *= .5; dealt = Math.min(d.m.hp, Math.max(1, Math.round(dealt))); Sound.fx(e > 1 ? 'big' : e < 1 ? 'weak' : 'hit'); Bout.shake = e > 1 ? 7 : 3; d.blink = true; Bout.burst(g, TYPEFX[t], e > 1 ? 14 : 7);
+      const crit = Math.random() < .06;
+      dealt = ((2 * a.m.lv / 5 + 2) * pow * stat(a.m, 1) * stageMul(a.mod.atk) / (stat(d.m, 2) * stageMul(d.mod.def)) / 50 + 2) * 1.15 * (crit ? 1.5 : 1) * (.86 + Math.random() * .14);
+      if (d === me && Bout.ward > 0) dealt *= .5; dealt = Math.min(d.m.hp, Math.max(1, Math.round(dealt))); Sound.fx(crit || pow >= 80 ? 'big' : 'hit'); Bout.shake = crit || pow >= 80 ? 7 : 3; d.blink = true; Bout.burst(g, t, pow >= 80 ? 14 : 7);
       await setHp(d, d.m.hp - dealt); await wait(120); d.blink = false;
-      if (crit) await say('Right on the nose!'); if (e > 1) await say('That was strong against it!'); if (e < 1) await say('It barely noticed.');
+      if (crit) await say('Right on the nose!');
     }
     if (fx) {
       const [k, v, q] = fx.split(':');
       if (k === 'foe' || k === 'self') { const s = k === 'foe' ? d : a; if (s.m.hp > 0) { const old = s.mod[v]; s.mod[v] = clamp(old + +q, -4, 4); Sound.fx(+q > 0 ? 'level' : 'weak'); Bout.burst(s === foe ? 'foe' : 'me', +q > 0 ? 'star' : 'steam', 8); await say(old === s.mod[v] ? 'Nothing more could change.' : `${label(s)}'s ${{ atk: 'Might', def: 'Guard', spd: 'Speed' }[v]} ${+q > 0 ? 'rose' : 'fell'}${Math.abs(q) > 1 ? ' sharply' : ''}.`); } }
       if (k === 'heal') { if (a.m.hp === maxHp(a.m)) await say('It was already in fine shape.'); else { Sound.fx('heal'); Bout.burst(f, 'star', 10); await setHp(a, a.m.hp + maxHp(a.m) * v); await say(`${label(a)} feels better.`); } }
       if (k === 'drain' && dealt && a.m.hp < maxHp(a.m)) { Sound.fx('heal'); await setHp(a, a.m.hp + Math.max(1, dealt * v)); }
-      if ((k === 'scorch' || k === 'daze') && d.m.hp > 0 && !d.m.st && Math.random() < v && !(k === 'scorch' && DEX[d.m.sp].t === 'Ember')) { d.m.st = k; boutHud(); await say(`${label(d)} was ${ST[k].toLowerCase()}!`); }
+      if ((k === 'scorch' || k === 'daze') && d.m.hp > 0 && !d.m.st && Math.random() < v) { d.m.st = k; boutHud(); await say(`${label(d)} was ${ST[k].toLowerCase()}!`); }
     }
   };
   const faint = async s => { s.shown = false; Sound.fx('out'); await Fx.tween(480, p => { s.sink = 130 * p; }); s.vis = 0; boutHud(); await say(`${label(s)} is tuckered out.`); };
@@ -89,11 +89,11 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
     for (;;) { const i = await pickMon(force ? 'Who goes next?' : 'Switch to', m => m.hp > 0 && m !== me.m, !force); if (i < 0) return false; if (!force) { me.shown = false; boutHud(); await say(`${DEX[me.m.sp].n}, take a break.`); await Fx.tween(260, p => { me.dx = -260 * p; }); } await send(party[i]); return true; }
   };
   const foeMove = () => {
-    const ms = movesOf(foe.m), sc = ms.map(id => { const [, t, p, a, fx] = MOVES[id]; if (!p) return fx.startsWith('heal') ? (foe.m.hp < maxHp(foe.m) * .45 ? 75 : 0) : Object.values(foe.mod).concat(Object.values(me.mod)).some(Boolean) ? 6 : 26; return p * a / 100 * effect(t, DEX[me.m.sp].t) * (t === DEX[foe.m.sp].t ? 1.25 : 1) * .8; }).map(v => v ** (wild ? 1 : 1.8));
+    const ms = movesOf(foe.m), sc = ms.map(id => { const [, , p, a, fx] = MOVES[id]; if (!p) return fx.startsWith('heal') ? (foe.m.hp < maxHp(foe.m) * .45 ? 75 : 0) : Object.values(foe.mod).concat(Object.values(me.mod)).some(Boolean) ? 6 : 26; return p * a / 100 * .9; }).map(v => v ** (wild ? 1 : 1.8));
     let r = Math.random() * sc.reduce((a, b) => a + b, 0); return ms.find((_, i) => (r -= sc[i]) < 0) || ms[0];
   };
   /** Step in, raise the staff and send a light to its target. */
-  const raise = async (text, to, col = core().c[2]) => {
+  const raise = async (text, to, col = myStaff().c) => {
     const c = Bout.cast = { in: 0, glow: 0, ring: 0, col, orb: null }; say(text, { auto: 150 }); await Fx.tween(340, p => { c.in = p; }); Sound.fx('bind'); await Fx.tween(240, p => { c.glow = p; }); Sound.fx('zap');
     const L = Bout.layout(Game.W, Game.H), [x0, y0] = staffTip(Game.W, L), [x1, y1] = to === 'foe' ? [L.foe[0], L.foe[1] - 46] : [L.me[0], L.me[1] - 46]; await Fx.tween(340, p => { const x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * 30; c.orb = [x, y]; c.glow = 1 - p * .6; Bout.parts.push({ k: 'orb', x, y, X: x - 8 + rnd(16), Y: y + 14, t: 0, d: .35 / SPEED, arc: 0 }); }); c.orb = null; return c; };
   const lower = async () => { const c = Bout.cast; if (!c) return; c.ring = 0; await Fx.tween(240, p => { c.in = 1 - p; }); Bout.cast = null; };
@@ -123,7 +123,7 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
   const staffMenu = async () => {
     const f = staff(), mana = Math.floor(f.mana), own = Object.keys(SKILLS).filter(k => lit(k) && !(k === 'grand' && lit('crown'))), now = odds(foe.m, { hush: Bout.hush }), big = odds(foe.m, { hush: Bout.hush, grand: true }), ask = lit('crown') ? 0 : 1;
     const items = [{ html: `${icon('b1')}<span class="grow"><strong>Invite</strong> <span class="cost">${ask ? ask + ' mana' : 'free'}</span></span>${wild ? `<b class="pc">${now.c}%</b>` : ''}`, off: !wild || mana < ask }, ...own.map(k => ({ html: `${icon(k)}<span class="grow"><strong>${STARS[k][1]}</strong> <span class="cost">${SKILLS[k][0]} mana</span></span>${k === 'grand' && wild ? `<b class="pc">${big.c}%</b>` : ''}`, off: mana < SKILLS[k][0] || !SKILLS[k][1]() }))];
-    const i = await UI.pick({ title: `${STAFF[S.hero] || 'Wayfarer Staff'} ${pips(mana, maxMana())}`, items, cls: 'staffm', cols: own.length > 3 ? 2 : 1, start: wild || !own.length ? 0 : 1, note: i => { const k = i ? own[i - 1] : ''; if (!wild && (!i || k === 'hush' || k === 'grand')) return `Only for wild creatures. These ones belong with ${name}.`; if (mana < (i ? SKILLS[k][0] : ask)) return 'Not enough mana. Drink a Star Phial, walk a while, or rest at a lantern.'; return !i ? oddsNote(now) : k === 'grand' ? oddsNote(big) : STARS[k][2].replace(/^Staff skill\. \d mana\. /, ''); } });
+    const i = await UI.pick({ title: `${myStaff().n} ${pips(mana, maxMana())}`, items, cls: 'staffm', cols: own.length > 3 ? 2 : 1, start: wild || !own.length ? 0 : 1, note: i => { const k = i ? own[i - 1] : ''; if (!wild && (!i || k === 'hush' || k === 'grand')) return `Only for wild creatures. These ones belong with ${name}.`; if (mana < (i ? SKILLS[k][0] : ask)) return 'Not enough mana. Drink a Star Phial, walk a while, or rest at a lantern.'; return !i ? oddsNote(now) : k === 'grand' ? oddsNote(big) : STARS[k][2].replace(/^Staff skill\. \d mana\. /, ''); } });
     if (i < 0) return null; if (i === 0) return ['invite']; const k = own[i - 1]; if (k === 'grand') return ['grand']; if (await SKILLS[k][2]() === false) return null; f.mana -= SKILLS[k][0]; await lower(); boutHud(); return ['staff'];
   };
 
@@ -134,7 +134,7 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
     while (!act) {
       $('#dlg p').textContent = `What will ${DEX[me.m.sp].n} do?`; $('#dlg b').hidden = true; $('#dlg i').hidden = true;
       const c = await UI.pick({ items: [{ html: 'Fight' }, { html: 'Staff', cls: 'st' }, { html: 'Bag' }, { html: 'Party' }, { html: 'Run', off: !wild }], cols: 3, cancel: false, cls: 'cmd' });
-      if (c === 0) { const ms = movesOf(me.m), i = await UI.pick({ items: ms.map(id => ({ html: moveRow(id, foe.m) })), cols: 2, cls: 'moves', start: Bout.last && Bout.last[0] === me.m ? Bout.last[1] : 0, note: i => MOVES[ms[i]][5] }); if (i >= 0) { Bout.last = [me.m, i]; act = ['move', ms[i]]; } }
+      if (c === 0) { const ms = movesOf(me.m), i = await UI.pick({ items: ms.map(id => ({ html: moveRow(id) })), cols: 2, cls: 'moves', start: Bout.last && Bout.last[0] === me.m ? Bout.last[1] : 0, note: i => MOVES[ms[i]][5] }); if (i >= 0) { Bout.last = [me.m, i]; act = ['move', ms[i]]; } }
       if (c === 1) act = await staffMenu();
       if (c === 2) { const k = await pickItem(true); if (k && await applyItem(k, () => boutHud())) act = ['item']; }
       if (c === 3 && await swapTo(false)) act = ['swap'];
