@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Oddlings</title>
-<meta name="claude:search" content="Oddlings is a free-roaming pixel art creature adventure in 2.5D. Pick one of four characters, wander fifteen lands full of wild creatures, let your companions out to walk beside you, settle meetings in turn-based bouts, invite creatures along with bells and challenge fourteen Wardens. Plays with keyboard or touch.">
+<meta name="claude:search" content="Oddlings is a free-roaming pixel art creature adventure in 2.5D. Pick one of four characters, wander fifteen lands full of wild creatures, let your companions out to walk beside you, settle meetings in turn-based bouts, invite creatures along with a staff that grows through a star-map skill tree of ancestors, and challenge fourteen Wardens. Plays with keyboard or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="sprites/umbrasol.png">
 <link rel="stylesheet" href="style.css">
@@ -19,7 +19,7 @@
       <div id="feed" aria-live="polite"></div>
       <button id="prompt" hidden></button>
       <div id="team"></div>
-      <div id="tools"><button id="tTonic" aria-label="Give a tonic"></button></div>
+      <div id="tools"><button id="tVeil" aria-label="Starlit Veil" hidden></button><button id="tBeacon" aria-label="Wandering Lantern" hidden></button><button id="tStar" aria-label="Star Path"></button><button id="tTonic" aria-label="Give a tonic"></button></div>
     </div>
     <div id="foebox" class="hp" hidden></div>
     <div id="mebox" class="hp" hidden></div>
@@ -41,6 +41,7 @@
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/stage.js"></script>
+<script src="js/staff.js"></script>
 <script src="js/life.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/main.js"></script>

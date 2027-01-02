@@ -50,7 +50,7 @@ const UI = {
 };
 
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'a', KeyE: 'a', Enter: 'a', Space: 'a', KeyX: 'b', Escape: 'b', Backspace: 'b' }; // inside menus and dialogue
-const ACTS = { KeyE: 'act', KeyZ: 'act', Enter: 'act', Space: 'roll', KeyQ: 'all', KeyR: 'tonic', KeyX: 'menu', Escape: 'menu', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', Digit5: 's4', Digit6: 's5', KeyI: 'pack', KeyN: 'map' }; // out in the world
+const ACTS = { KeyE: 'act', KeyZ: 'act', Enter: 'act', Space: 'roll', KeyQ: 'all', KeyR: 'tonic', KeyT: 'sky', KeyF: 'veil', KeyG: 'beacon', KeyX: 'menu', Escape: 'menu', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', Digit5: 's4', Digit6: 's5', KeyI: 'pack', KeyN: 'map' }; // out in the world
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') { if (!e.repeat) Game.toggleSound(); return; } if (e.code.startsWith('Shift')) { held.run = true; return; } const k = KEYS[e.code]; if (!k && !ACTS[e.code]) return; e.preventDefault();
   const fresh = !held[k || e.code]; held[k || e.code] = true; if (UI.busy()) { if (k && (fresh || (k !== 'a' && k !== 'b'))) UI.press(k); } else if (fresh && ACTS[e.code]) { Sound.start(); Game.act(ACTS[e.code]); }

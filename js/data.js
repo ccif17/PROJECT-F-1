@@ -168,7 +168,7 @@ DEX.shagroot.girth = .68; // its floating lights are wider than it is
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
 const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
 /** Draw a species from a land's visitors, the rarer the less often. */
-const visitor = (id, pool = FAUNA[id].filter(k => DEX[k].home !== id)) => { let r = Math.random() * pool.reduce((a, k) => a + RAR(k).w, 0); return pool.find(k => (r -= RAR(k).w) < 0) || pool[0]; };
+const visitor = (id, pool = FAUNA[id].filter(k => DEX[k].home !== id)) => { const w = k => RAR(k).w * (lit('keen') && RAR(k).worth > 1.5 ? 2.2 : 1); let r = Math.random() * pool.reduce((a, k) => a + w(k), 0); return pool.find(k => (r -= w(k)) < 0) || pool[0]; };
 
 // ---------- Playable characters: one for each corner of the map ----------
 const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, what it does]
@@ -183,7 +183,6 @@ const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, w
 };
 
 const ITEMS = {
-  bell: { n: 'Friend Bell', cost: 60, d: 'Ring it at a wild creature in a bout to invite it along.' },
   tonic: { n: 'Tonic', cost: 50, d: 'Restores 40 health.', heal: 40 },
   feast: { n: 'Picnic', cost: 140, d: 'Restores all health and clears scorch and daze.', heal: 999 },
   tea: { n: 'Wake-up Tea', cost: 120, d: 'Rouses a tuckered-out creature at half health.', wake: 1 },
@@ -201,12 +200,13 @@ const TRAINERS = [
 
 // ---------- Stats ----------
 const playing = k => Game.save.hero === k;
-const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100 * (m.alpha ? 1.4 : 1)) + m.lv + 12 + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
+const maxHp = m => Math.floor(DEX[m.sp].st[0] * 2 * m.lv / 100 * (m.alpha ? 1.4 : 1)) + m.lv + 12 + (lit('heart') && Game.save.party.includes(m) ? Math.ceil((DEX[m.sp].st[0] * 2 * m.lv / 100 + m.lv + 12) * .1) : 0) + (playing('frodo') && m === Game.save.party[0] ? 20 : 0);
 /** Change the party order; everyone keeps the damage they had, even if their maximum changes. */
 const reorder = fn => { const all = [...Game.save.party, ...Game.save.box], hurt = all.map(m => maxHp(m) - m.hp); fn(); all.forEach((m, i) => { m.hp = m.hp > 0 ? Math.max(1, maxHp(m) - hurt[i]) : 0; }); };
 const priceOf = k => Math.ceil(ITEMS[k].cost * (playing('laszlo') ? .8 : 1));
 /** Smerz's luck: may double the buttons and turn up an item. */
-const lucky = g => playing('smerz') ? { g: Math.random() < .4 ? g * 2 : g, item: Math.random() < .3 ? pickOf(['bell', 'bell', 'tonic', 'tonic', 'tea', 'feast']) : '' } : { g, item: '' };
+const earn = g => Math.round(g * (lit('purse') ? 1.25 : 1));
+const lucky = g => playing('smerz') ? { g: Math.random() < .4 ? g * 2 : g, item: Math.random() < .3 ? pickOf(['tonic', 'tonic', 'tonic', 'tea', 'feast']) : '' } : { g, item: '' };
 const stat = (m, i) => Math.floor(DEX[m.sp].st[i] * 2 * m.lv / 100) + 5;
 const xpNeed = lv => 20 * lv;
 const movesOf = m => DEX[m.sp].m.filter((_, i) => m.lv >= LEARN[i]);

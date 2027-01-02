@@ -1,6 +1,6 @@
 'use strict';
 const KEY = 'oddlings-save-1';
-const blank = () => ({ v: 1, x: 0, y: 0, dir: 'up', party: [], box: [], bag: { bell: 8, tonic: 3, feast: 0, tea: 1 }, money: 150, sigils: {}, beaten: {}, got: {}, seen: {}, caught: {}, camps: {}, rest: 'hub', champ: 0, started: false, tips: {} });
+const blank = () => ({ v: 1, x: 0, y: 0, dir: 'up', party: [], box: [], bag: { tonic: 3, feast: 0, tea: 1 }, staff: newStaff(), money: 150, sigils: {}, beaten: {}, got: {}, seen: {}, caught: {}, camps: {}, rest: 'hub', champ: 0, started: false, tips: {} });
 // X, Z: the player's feet in tiles. x, y: the tile. px, py: pixels, for drawing.
 const pl = { X: 0, Z: 0, x: 0, y: 0, px: 0, py: 0, dir: 'down', moving: false, walk: 0 };
 const sigils = () => Object.keys(Game.save.sigils).length;
@@ -14,16 +14,16 @@ const Game = {
   async run(fn, ...a) { while (this.script) await new Promise(r => setTimeout(r, 30)); this.script++; try { return await fn(...a); } finally { this.script--; if (this.mode === 'world' && !this.script) this.store(); } },
   act(k) { // one-press actions out in the world
     if (this.mode !== 'world' || this.script) return; const th = nearby(); if (k === 'main') k = 'act';
-    if (k === 'act') { if (th) th.go(); } else if (k === 'roll') roll(); else if (k === 'all') Life.all(); else if (k === 'tonic') quickTonic(); else if (k === 'menu') this.run(mainMenu); else if (k === 'pack') this.run(packMenu); else if (k === 'map') this.run(mapMenu); else if (k[0] === 's') Life.toggle(+k[1]);
+    if (k === 'act') { if (th) th.go(); } else if (k === 'roll') roll(); else if (k === 'all') Life.all(); else if (k === 'tonic') quickTonic(); else if (k === 'menu') this.run(mainMenu); else if (k === 'pack') this.run(packMenu); else if (k === 'sky') this.run(skyMenu); else if (k === 'veil') useVeil(); else if (k === 'beacon') useBeacon(); else if (k === 'map') this.run(mapMenu); else if (k[0] === 's') Life.toggle(+k[1]);
   },
   put(X, Z, dir) { Object.assign(pl, { X, Z, x: Math.floor(X), y: Math.floor(Z), px: (X - .5) * T, py: (Z - .5) * T }); if (dir) pl.dir = dir; Life.hero.x = X; Life.hero.z = Z + .1; },
   place(x, y, dir = 'down') { const out = Life.mine().map(u => u.m); Life.clear(); this.put(x + .5, y + .5, dir); pl.moving = false; this.fresh = true; this.enter(); Life.tend(); (out.length ? out : this.save.party.slice(0, 1)).forEach(m => m.hp > 0 && Life.summon(m, true)); },
   enter() { const id = regionAt(pl.x, pl.y); if (id === this.region) return; this.region = id; document.body.style.setProperty('--land', BIOMES[id].g[0]); document.body.style.setProperty('--land2', BIOMES[id].g[1]); Sound.play(id); if (this.mode === 'world') UI.toast(`<strong>${BIOMES[id].n}</strong><span>${FAUNA[id].filter(k => this.save.seen[k]).length} of ${FAUNA[id].length} creatures met</span>`); },
 
 };
-/** Older saves: keep four out front, and drop species that no longer exist (each gives its bell back). */
+/** Older saves: keep four out front, and drop species that no longer exist (each feeds the staff). Friend Bells became staff experience too. */
 function tidy(S) {
-  const all = [...S.party, ...S.box], ok = all.filter(m => DEX[m.sp]); S.bag.bell += all.length - ok.length; S.party = S.party.filter(m => DEX[m.sp]); S.box = S.box.filter(m => DEX[m.sp]); S.box.push(...S.party.splice(TEAM)); if (!S.party.length && S.box.length) S.party = S.box.splice(0, TEAM);
+  const all = [...S.party, ...S.box], ok = all.filter(m => DEX[m.sp]); if (!S.staff) S.staff = newStaff(); if (S.bag.bell !== undefined) { growStaff(S.bag.bell * 8 + Object.keys(S.sigils).length * 200 + Object.keys(S.caught).length * 80 + Object.keys(S.beaten).length * 65, S); delete S.bag.bell; } growStaff((all.length - ok.length) * 30, S); S.party = S.party.filter(m => DEX[m.sp]); S.box = S.box.filter(m => DEX[m.sp]); S.box.push(...S.party.splice(TEAM)); if (!S.party.length && S.box.length) S.party = S.box.splice(0, TEAM);
   if (!S.party.length) S.party.push(newMon(S.hero && HEROES[S.hero] ? BIOMES[HEROES[S.hero].home].sp : 'shagroot', Math.max(5, ...all.map(m => m.lv)))); for (const o of [S.seen, S.caught]) for (const k in o) if (!DEX[k]) delete o[k]; for (const m of S.party) S.seen[m.sp] = S.caught[m.sp] = 1; return S;
 }
 const goTo = (id, dir) => { const [x, y] = centre(id); Game.place(x - (id === 'hub' ? 0 : 1), y + (id === 'hub' ? 2 : 1), dir); };
@@ -54,7 +54,9 @@ function movePlayer(dt) {
 }
 function arrived() {
   const S = Game.save, p = pickups.find(q => !S.got[q.key] && Math.hypot(q.x + .5 - pl.X, q.y + .5 - pl.Z) < .75);
-  if (p) { const n = p.n + (playing('smerz') && Math.random() < .5 ? 1 : 0); S.got[p.key] = 1; S.bag[p.item] += n; Sound.fx('item'); Life.feed(`Found ${n > 1 ? n : 'a'} ${ITEMS[p.item].n}${n > 1 ? 's' : ''}!${n > p.n ? ' One more than it should hold.' : ''}`); }
+  if (p) { // parcels hold items; the ones marked dust feed the staff
+    const n = p.n + (playing('smerz') && Math.random() < .5 ? 1 : 0), more = n > p.n ? ' More than it should hold.' : ''; S.got[p.key] = 1; Sound.fx('item'); if (p.item === 'dust') Life.feed(`Stardust! Your staff drinks it in.${more}${starNews(growStaff(n * 30))}`, 6); else { S.bag[p.item] += n; Life.feed(`Found ${n > 1 ? n : 'a'} ${ITEMS[p.item].n}${n > 1 ? 's' : ''}!${more}`); }
+  }
   if (Game.script || Life.chase > 0 || S.party.length < 2 || Life.lit(pl.X, pl.Z, 5.5)) return; for (const n of npcs) if (n.trainer && !S.beaten[n.key]) { const d = Math.hypot(n.X - pl.X, n.Z - pl.Z); if (n.wait && d > 9) n.wait = false; if (!n.wait && d < 3.9 && S.party.some(m => m.hp > 0)) { Game.run(challenge, n); return; } }
 }
 /** What the action key would do here: {label, go}. */
@@ -97,11 +99,11 @@ async function wardenTalk(n) {
   const S = Game.save, id = n.warden, B = BIOMES[id]; if (S.sigils[id]) return UI.say(`The ${B.sig} suits you. ${B.f}`, { name: n.name });
   await UI.say(B.wl, { name: n.name }); if (!ready()) return UI.say('But not like this. Your creatures can barely stand.', { name: n.name }); if (!await UI.ask(`Challenge ${n.name} for the ${B.sig}?`, 'Challenge', 'Not yet')) return;
   const L = 5 + lv0(), others = FAUNA[id].filter(k => k !== B.sp && DEX[k].rar !== 'legendary'), foes = [newMon(others[0], L - 1)]; if (sigils() > 2) foes.push(newMon(others[1 % others.length], L)); foes.push(newMon(B.sp, L + 1));
-  const r = await bout({ foes, name: n.name, where: id, song: 'warden', outro: B.wd, prize: 120 + lv0() * 14 }); if (r === 'win') { S.sigils[id] = 1; S.bag.bell += 2; Sound.fx('sigil'); await UI.say(`You received the ${B.sig} and two Friend Bells! ${sigils()} of 14 stones are lit.`); if (sigils() === 14) await UI.say('Far away in Crossing Green, something hums. All fourteen stones are awake.'); } await after(r);
+  const r = await bout({ foes, name: n.name, where: id, song: 'warden', outro: B.wd, prize: 120 + lv0() * 14 }); if (r === 'win') { S.sigils[id] = 1; Sound.fx('sigil'); await UI.say(`You received the ${B.sig}! ${sigils()} of 14 stones are lit.`); if (sigils() === 14) await UI.say('Far away in Crossing Green, something hums. All fourteen stones are awake.'); } await after(r);
 }
 const TALK = {
   async prof(n) {
-    const S = Game.save, name = n.name; if (S.hero && !S.met) { S.met = 1; S.bag.bell += 3; S.bag.tonic += 2; await UI.say(`${HEROES[S.hero].n}! All the way from ${BIOMES[HEROES[S.hero].home].n}, and still in one piece. Splendid.`, { name }); Sound.fx('item'); await UI.say('Here, for the road: three more Friend Bells and two tonics. The stones are just south-east of the fountain.', { name }); return; }
+    const S = Game.save, name = n.name; if (S.hero && !S.met) { S.met = 1; S.bag.tonic += 2; await UI.say(`${HEROES[S.hero].n}! All the way from ${BIOMES[HEROES[S.hero].home].n}, and still in one piece. Splendid.`, { name }); Sound.fx('item'); await UI.say('Here, for the road: two tonics. And look up now and then. That staff of yours knows more people than I do. The stones are just south-east of the fountain.', { name }); return; }
     const s = sigils(), c = Object.keys(S.caught).length; await UI.say(c === ALL.length ? `All ${ALL.length} kinds! I have run out of pages. I have never run out of pages.` : `${c} of ${ALL.length} kinds in your Field Guide, and ${s} of 14 sigils. The common ones are everywhere. The legendary one? People argue about whether it is there at all.`, { name });
   },
   async shop(n) {
@@ -153,15 +155,15 @@ function drawExiles(x, W, H, t, dt) {
 }
 function beginAs(k) {
   const h = HEROES[k], sp = BIOMES[h.home].sp, S = Game.save = { ...blank(), started: true, hero: k, first: sp, rest: h.home, map: 2 }; S.camps.hub = S.camps[h.home] = 1; S.seen[sp] = S.caught[sp] = 1; S.party.push(newMon(sp, 5)); healAll();
-  dress(); const [x, y] = centre(h.home); Game.place(x - 1, y + 1, 'down'); Game.store();
+  dress(); Sky.sel = 'b1'; cool.veil = cool.beacon = 0; const [x, y] = centre(h.home); Game.place(x - 1, y + 1, 'down'); Game.store();
 }
 async function intro() {
   const S = Game.save, h = HEROES[S.hero], B = BIOMES[h.home], sp = DEX[B.sp].n, name = 'Letter from Prof. Fieldwick', [x, y] = regionPos(h.home); await wait(500);
   await UI.say(`Dear ${h.n}, by now you will have noticed the ${sp} beside you. It has made up its mind about you, and will stand between you and anything with teeth.`, { name });
-  await UI.say('Fourteen lands surround Crossing Green, each with its own creatures. Some run from you, some do not. Wear one out and throw it a Friend Bell, and it may come along.', { name });
+  await UI.say('Fourteen lands surround Crossing Green, each with its own creatures. Some run from you, some do not. Wear one out, raise your staff to it, and it may come along.', { name });
   await UI.say('Each land has a Warden, too. Win a Warden\'s sigil and one of our old stones lights up. Nobody has lit all fourteen in my lifetime.', { name });
   await UI.say(`Start with ${B.w}, right there in ${B.n}, or wander first: ${BIOMES[WORLD[y][x ? x - 1 : 1]].n} lies to the ${x ? 'west' : 'east'}, and ${BIOMES[WORLD[1][x]].n} to the ${y ? 'north' : 'south'}.`, { name });
-  await UI.say('I have packed eight Friend Bells and some tonic. Come and find me in the middle of the map. I will be the one in the garden.', { name });
+  await UI.say('Your staff belonged to somebody before you, and to somebody before them. Open the Star Path and you will find them all there, waiting to be lit. I have packed some tonic. Come and find me in the middle of the map. I will be the one in the garden.', { name });
 }
 async function ending() {
   const p = el('div', 'panel full ending', `<h2>The ring is lit</h2><div class="parade">${ORDER.map(k => face(k)).join('')}</div><p>Fourteen lands, fourteen stones, and one traveller with very tired boots. The wilds are still out there, and Ondine will always want another bout.</p>`); $('#ui').append(p); await UI.say('Thank you for playing Oddlings.'); p.remove();
@@ -170,14 +172,14 @@ async function ending() {
 // ---------- Menus ----------
 const partyCols = () => innerWidth < 560 ? 1 : 2;
 const pickMon = (title, okay, cancel = true) => { const P = Game.save.party; return UI.pick({ title, cancel, cols: partyCols(), cls: 'full', start: Math.max(0, P.findIndex(okay)), items: P.map(m => ({ html: monRow(m), off: !okay(m) })) }); };
-async function pickItem(inBout) { const S = Game.save, ks = Object.keys(ITEMS).filter(k => S.bag[k] > 0); if (!ks.length) { UI.toast('Your bag is empty'); return null; } const i = await UI.pick({ title: `Bag <span class="coin">${S.money} buttons</span>`, items: ks.map(k => ({ html: `<strong>${ITEMS[k].n}</strong><b>x${S.bag[k]}</b>`, off: k === 'bell' && !inBout })), note: i => ITEMS[ks[i]].d }); return i < 0 ? null : ks[i]; }
+async function pickItem(inBout) { const S = Game.save, ks = Object.keys(ITEMS).filter(k => S.bag[k] > 0); if (!ks.length) { UI.toast('Your bag is empty'); return null; } const i = await UI.pick({ title: `Bag <span class="coin">${S.money} buttons</span>`, items: ks.map(k => ({ html: `<strong>${ITEMS[k].n}</strong><b>x${S.bag[k]}</b>`, off: false })), note: i => ITEMS[ks[i]].d }); return i < 0 ? null : ks[i]; }
 async function applyItem(k, done = () => {}) {
   const I = ITEMS[k], S = Game.save, i = await pickMon(`Give ${I.n} to`, m => I.wake ? m.hp === 0 : m.hp > 0 && (m.hp < maxHp(m) || (k === 'feast' && m.st))); if (i < 0) return false; const m = S.party[i]; S.bag[k]--; m.hp = I.wake ? Math.ceil(maxHp(m) / 2) : Math.min(maxHp(m), m.hp + I.heal); if (k !== 'tonic') m.st = ''; Sound.fx('heal'); done(); await UI.say(`${DEX[m.sp].n} ${I.wake ? 'is awake again' : 'perked up'}!`, { auto: Bout.on ? 500 : 0, keep: Bout.on }); return true;
 }
 async function mainMenu() {
   Sound.fx('ok'); let at0 = 0;
   for (;;) {
-    const opts = [['Creatures', packMenu], ['Bag', bagMenu], ['Map', mapMenu], ['Field Guide', guideMenu], ['Types', typeMenu], ['Controls', helpMenu], [Game.muted ? 'Sound: off' : 'Sound: on', () => Game.toggleSound()], ['Save and close', null]];
+    const opts = [[`Star Path${staff().pts ? ` <b class="pt">${staff().pts}</b>` : ''}`, skyMenu], ['Creatures', packMenu], ['Bag', bagMenu], ['Map', mapMenu], ['Field Guide', guideMenu], ['Types', typeMenu], ['Controls', helpMenu], [Game.muted ? 'Sound: off' : 'Sound: on', () => Game.toggleSound()], ['Save and close', null]];
     const H = HEROES[Game.save.hero], i = await UI.pick({ title: 'Menu', cls: 'side', start: at0, items: opts.map(o => ({ html: o[0] })), foot: `${sigils()} / 14 sigils, ${Object.keys(Game.save.caught).length} / ${ALL.length} kinds${H ? `<br><strong>${H.p[0]}</strong><br>${H.p[1]}` : ''}` }); if (i < 0) return; if (!opts[i][1]) { Game.store(); UI.toast('Saved'); return; } at0 = i; if (await opts[i][1]() === 'leave') return;
   }
 }
@@ -199,7 +201,7 @@ async function mapMenu() {
   if (i < 0) return; Sound.fx('enter'); await Fx.close(); goTo(ids[i]); Fx.open(); return 'leave';
 }
 const typeMenu = () => UI.pick({ title: 'Types', cls: 'full', items: [{ html: 'Close' }], foot: `<div class="types">${Object.keys(TYPES).filter(t => TYPES[t].beats.length).map(t => `<div>${chip(t)}<span>strong against</span>${TYPES[t].beats.map(chip).join('')}</div>`).join('')}</div><p>Strong moves do double, shown in gold. Moves do half against a type that beats them, shown in grey. Plain moves are always even.</p>` });
-const helpMenu = () => { const t = matchMedia('(pointer:coarse)').matches; return UI.pick({ title: 'How to play', cls: 'full', items: [{ html: 'Got it' }], foot: `<ul class="help"><li><b>Move</b> ${t ? 'with the stick. Push it all the way to run.' : 'with WASD or the arrows. Hold Shift to run.'}</li><li><b>Let creatures out</b> or call them back: ${t ? 'tap their pictures' : 'keys 1 to 6, or Q for everyone'}. They roam beside you and step between you and trouble.</li><li><b>Bouts</b> take turns: pick a move, use your bag, switch or run. ${t ? 'Tap a wild creature nearby or press A' : 'Click a wild creature nearby or press E'} to challenge it. Hostile ones come to you, and whoever of yours is in the way goes first.</li><li><b>Dodge</b> with ${t ? 'B' : 'Space'} to slip past something chasing you, or reach lantern light.</li><li><b>Catch:</b> wear a wild creature down, then ring a Friend Bell from your bag. The rarer it is, the harder it is to win over.</li><li><b>Tonic</b> for whoever is hurt most: ${t ? 'tap the bottle' : 'R'}. ${t ? 'A also talks' : 'E also talks'}, rests at lanterns and pets your creatures.</li><li>Some creatures run, some mind their own business, and some charge on sight. Rustling grass means one is waiting.</li><li>Wardens hold the sigils. Win all fourteen, in any order.</li></ul>` }); };
+const helpMenu = () => { const t = matchMedia('(pointer:coarse)').matches; return UI.pick({ title: 'How to play', cls: 'full', items: [{ html: 'Got it' }], foot: `<ul class="help"><li><b>Move</b> ${t ? 'with the stick. Push it all the way to run.' : 'with WASD or the arrows. Hold Shift to run.'}</li><li><b>Let creatures out</b> or call them back: ${t ? 'tap their pictures' : 'keys 1 to 6, or Q for everyone'}. They roam beside you and step between you and trouble.</li><li><b>Bouts</b> take turns: pick a move, use your bag, switch or run. ${t ? 'Tap a wild creature nearby or press A' : 'Click a wild creature nearby or press E'} to challenge it. Hostile ones come to you, and whoever of yours is in the way goes first.</li><li><b>Dodge</b> with ${t ? 'B' : 'Space'} to slip past something chasing you, or reach lantern light.</li><li><b>Catch:</b> wear a wild creature down, then choose Staff and Invite. Your staff is never used up. The rarer the creature, the harder it is to win over.</li><li><b>Star Path</b> (${t ? 'the star button' : 'T'}): bouts, new friends and stardust earn star points. Light the stars of your ancestors for stronger invitations, staff skills and passives. At the last star, nothing can refuse you.</li><li><b>Tonic</b> for whoever is hurt most: ${t ? 'tap the bottle' : 'R'}. ${t ? 'A also talks' : 'E also talks'}, rests at lanterns and pets your creatures.</li><li>Some creatures run, some mind their own business, and some charge on sight. Rustling grass means one is waiting.</li><li>Wardens hold the sigils. Win all fourteen, in any order.</li></ul>` }); };
 
 // ---------- Title ----------
 async function title(saved) {
@@ -224,9 +226,11 @@ function drawTitle(x, W, H, t, dt) {
 const hudWas = {};
 const put = (k, e, html) => { if (hudWas[k] !== html) { hudWas[k] = html; e.innerHTML = html; } };
 function hud() {
-  const on = Game.mode === 'world' && !Bout.on, S = Game.save; $('#hud').hidden = !on; $('#menuBtn').hidden = !on || !!Game.script; if (!on) return;
-  put('vital', $('#vital'), `<b>${HEROES[S.hero]?.n || 'You'}</b><span class="row small"><span>${S.money} buttons</span><span>${S.bag.bell} bells</span></span>`);
+  const on = Game.mode === 'world' && !Bout.on && !Sky.on, S = Game.save; $('#hud').hidden = !on; $('#menuBtn').hidden = !on || !!Game.script; if (!on) return;
+  put('vital', $('#vital'), `<b>${HEROES[S.hero]?.n || 'You'}</b><span class="row small"><span>${S.money} buttons</span><span>Staff ${S.staff.lv}</span></span>`);
   S.party.forEach((m, i) => { const b = $('#team').children[i] || $('#team').appendChild(el('button')), u = Life.unitOf(m), q = m.hp / maxHp(m); b.onclick ||= () => { Sound.start(); if (!UI.busy()) Life.toggle(i); }; b.className = (u ? 'out' : '') + (m.hp <= 0 ? ' gone' : ''); b.setAttribute('aria-label', `${DEX[m.sp].n}, ${u ? 'out. Call back' : 'let out'}`); put('t' + i, b, `${face(m.sp)}<kbd>${i + 1}</kbd><em>${m.lv}</em><span class="bar"><i class="${q > .5 ? '' : q > .25 ? 'mid' : 'low'}" style="width:${Math.round(q * 50) * 2}%"></i></span>`); }); while ($('#team').children.length > S.party.length) { delete hudWas['t' + ($('#team').children.length - 1)]; $('#team').lastChild.remove(); }
+  put('star', $('#tStar'), `<i class="ic star"></i>${S.staff.pts ? `<em>${S.staff.pts}</em>` : ''}<kbd>T</kbd>`); $('#tStar').classList.toggle('ready', S.staff.pts > 0);
+  for (const [k, e, key] of [['veil', $('#tVeil'), 'F'], ['beacon', $('#tBeacon'), 'G']]) { e.hidden = !lit(k); if (!e.hidden) { const c = Math.ceil(cool[k]); e.classList.toggle('wait', c > 0); put(k, e, `<i class="ic ${k}"></i>${c > 0 ? `<em>${c}</em>` : ''}<kbd>${key}</kbd>`); } }
   put('tonic', $('#tTonic'), `<i class="ic tonic"></i><em>${S.bag.tonic}</em><kbd>R</kbd>`);
   const th = !Game.script && !UI.busy() ? nearby() : null, p = $('#prompt'); p.hidden = !th; if (th) put('prompt', p, `<kbd>${matchMedia('(pointer:coarse)').matches ? 'A' : 'E'}</kbd> ${th.label}`);
 }
@@ -236,15 +240,15 @@ let last = 0, clock = 0, saveT = 0, slow = 0; // slow: if frames run long, draw 
 function pace(ms) { if (document.hidden || ms > 400) return; slow = clamp(slow + (ms > 30 ? 1 : -1.5), 0, 60); if (slow === 60 && Game.cap > .75) { Game.cap = Math.max(.75, Math.min(Game.cap, Game.Q) * .7); slow = 0; } }
 /** Advance the world by dt. Kept apart from drawing so tests can run it at full speed. */
 function simulate(dt) {
-  const hush = !!Game.script || UI.busy(); movePlayer(dt); Life.update(dt, hush); if (!hush) { strollers(dt); if (Life.chase > 0 && !Game.save.tips.chase) { Game.save.tips.chase = 1; Life.feed('It has seen you! Your creatures will step in. Lantern light is safe, too.', 7); } }
+  const hush = !!Game.script || UI.busy(); if (!hush) for (const k in cool) cool[k] = Math.max(0, cool[k] - dt); movePlayer(dt); Life.update(dt, hush); if (!hush) { strollers(dt); if (Life.chase > 0 && !Game.save.tips.chase) { Game.save.tips.chase = 1; Life.feed('It has seen you! Your creatures will step in. Lantern light is safe, too.', 7); } }
 }
 function frame(now) {
   pace(now - last); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += dt; const { W, H, Q } = Game; cx2.setTransform(Q, 0, 0, Q, 0, 0); cx2.imageSmoothingEnabled = false; Fx.tick(dt);
-  if (Bout.on) Bout.draw(cx2, W, H, clock, dt); else if (Game.mode === 'world') { simulate(dt); drawWorld(cx2, W, H, pl, clock, dt, Game.save); if ((saveT += dt) > 8 && !Game.script) { saveT = 0; Game.store(); } } else drawTitle(cx2, W, H, clock, dt); hud();
+  if (Bout.on) Bout.draw(cx2, W, H, clock, dt); else if (Sky.on) drawSky(cx2, W, H, clock, dt); else if (Game.mode === 'world') { simulate(dt); drawWorld(cx2, W, H, pl, clock, dt, Game.save); if ((saveT += dt) > 8 && !Game.script) { saveT = 0; Game.store(); } } else drawTitle(cx2, W, H, clock, dt); hud();
   if (Fx.wipe > 0) { cx2.fillStyle = INK; for (let i = 0; i < 8; i++) { const w = Math.ceil(W * Fx.wipe); cx2.fillRect(i % 2 ? W - w : 0, Math.floor(i * H / 8), w, Math.ceil(H / 8)); } } requestAnimationFrame(frame);
 }
 function pointAt(e) { // click or tap: challenge a wild creature within reach, or pet your own
-  if (Game.mode !== 'world' || Bout.on || Game.script || UI.busy() || !Game.over) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / Game.unit, y = (e.clientY - r.top) / Game.unit; let best = null, bd = 1e9;
+  if (Sky.on) { const r = cv.getBoundingClientRect(); skyTap((e.clientX - r.left) / Game.unit, (e.clientY - r.top) / Game.unit); return; } if (Game.mode !== 'world' || Bout.on || Game.script || UI.busy() || !Game.over) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / Game.unit, y = (e.clientY - r.top) / Game.unit; let best = null, bd = 1e9;
   for (const u of Life.units) { if (u.hidden || dist(u, Life.hero) > 13) continue; Game.over(u.x, u.tall * .45 + (u.flying ? .75 : 0), u.z, (a, b) => { const d = Math.hypot(a - x, b - y); if (d < Math.max(18, u.tall * 15) && d < bd) { bd = d; best = u; } }); } if (!best) return; if (best.team === 'mine') pet(best); else if (dist(best, Life.hero) < 3.6) encounter(best); else Life.feed(`${best.D.n}, level ${best.m.lv}. ${RAR(best.m.sp).n}. Get closer to challenge it.`);
 }
 async function boot(data) {
@@ -254,7 +258,7 @@ async function boot(data) {
   for (let i = 0; i < first.length; i++) { groundOf(...first[i]); $('#loading i').style.width = (i + 1) / first.length * 100 + '%'; await new Promise(r => setTimeout(r)); }
   const rest = WORLD.flatMap((r, y) => r.map((_, x) => [x, y])), more = () => { const q = rest.shift(); if (!q) return; groundOf(...q); setTimeout(more, 120); }; setTimeout(more, 400); // paint the rest while the title shows
   $('#loading').remove(); bindPad(); resize(); new ResizeObserver(resize).observe($('#stage')); cv.onpointerdown = pointAt;
-  for (const [id, a] of [['#menuBtn', 'menu'], ['#tTonic', 'tonic'], ['#prompt', 'act']]) $(id).onclick = () => { Sound.start(); if (!UI.busy()) Game.act(a); };
+  for (const [id, a] of [['#menuBtn', 'menu'], ['#tStar', 'sky'], ['#tVeil', 'veil'], ['#tBeacon', 'beacon'], ['#tTonic', 'tonic'], ['#prompt', 'act']]) $(id).onclick = () => { Sound.start(); if (!UI.busy()) Game.act(a); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Sound.start(), { once: true });
   addEventListener('pagehide', () => { if (!Bout.on) Game.store(); }); Sound.play('meadow'); requestAnimationFrame(frame); title(Game.load() || (data?.save?.started && data.save.party?.length ? tidy(data.save) : null));
 }

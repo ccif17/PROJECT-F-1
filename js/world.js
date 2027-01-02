@@ -100,7 +100,7 @@ function genRegion(id, rx, ry) {
     npc({ key: 'f_' + id, text: B.f, name: pickOf2(['Traveller', 'Rambler', 'Local'], r), x: q[0], y: q[1], look: { seed: reg * 29 + 11 } });
     if (B.village) for (const [nm, text] of B.village.say) { const s3 = spots().filter(([x, y]) => K(x, y) === GROUND && Math.hypot(x - CX, y - CY) < 10), c = s3[ri(0, s3.length - 1)]; if (c) npc({ key: 'v_' + nm, text, name: nm, x: c[0], y: c[1], look: { seed: text.length * 7 + nm.length } }); ok = flood(); }
     ok = flood();
-    for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['bell', 'tonic', pickOf2(['tea', 'feast', 'bell'], r)][n], n: n ? 1 : 2 }); }
+    for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['dust', 'tonic', pickOf2(['tea', 'feast', 'dust'], r)][n], n: n ? 1 : 2 }); }
   }
   for (const k of ok) open[at(ox + k % RW, oy + (k / RW | 0))] = 1;
 }

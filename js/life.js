@@ -45,7 +45,7 @@ const Life = {
   },
   populate(id) { // the land's own creature in numbers set by its rarity, then visitors drawn by rarity
     this.pops[id] = 1; const sp = BIOMES[id].sp, full = sp ? 11 : 7, here = () => this.units.filter(u => u.team === 'wild' && u.land === id).length;
-    if (sp) { const [lo, hi] = RAR(sp).home; let n = lo < 1 ? +(Math.random() < lo) : lo + rnd(hi - lo + 1); while (n > 0) { const g = Math.min(n, DEX[sp].rar === 'common' ? 3 : 1); this.settle(id, sp, g); n -= g; } }
+    if (sp) { const [lo, hi] = RAR(sp).home; let n = lo < 1 ? +(Math.random() < lo * (lit('keen') ? 2 : 1)) : lo + rnd(hi - lo + 1); while (n > 0) { const g = Math.min(n, DEX[sp].rar === 'common' ? 3 : 1); this.settle(id, sp, g); n -= g; } }
     for (let t = 0; t < 30 && here() < full; t++) { const k = visitor(id); this.settle(id, k, DEX[k].rar === 'common' ? 1 + rnd(3) : 1); }
   },
   settle(id, sp, n) {
@@ -74,7 +74,7 @@ const Life = {
   provoke(u) { for (const q of u.herd ? this.units.filter(q => q.herd === u.herd && dist(q, u) < 6) : [u]) { q.hidden = false; if (q.state !== 'chase') { q.state = 'chase'; q.alert = .7; q.rest = .55 + Math.random() * .3; } } Sound.fx('alert'); },
   giveUp(u) { u.state = 'back'; u.t = 5; },
   /** Everyone backs off for a moment, so one bout does not run straight into the next. */
-  hush(secs = 3.5) { this.stealth = secs; for (const u of this.units) if (u.team === 'wild' && u.state === 'chase') this.giveUp(u); },
+  hush(secs = 3.5) { this.stealth = Math.max(this.stealth, secs); for (const u of this.units) if (u.team === 'wild' && u.state === 'chase') this.giveUp(u); },
 
   // ---------- minds ----------
   wild(u, dt, hush) {
@@ -90,7 +90,7 @@ const Life = {
     if (u.state === 'flee') { u.t -= dt; const f = u.from || h, a = Math.atan2(u.z - f.z, u.x - f.x) + Math.sin(u.ph) * .5; this.toward(u, u.x + Math.cos(a) * 2, u.z + Math.sin(a) * 2, u.run * .85, dt); if (u.t <= 0 && dist(u, f) > 4) { u.state = 'idle'; u.t = 1; u.home = { x: u.x, z: u.z }; } else if (u.t < -3) { u.state = 'idle'; } return; }
     if (u.state === 'back') { u.t -= dt; if (this.toward(u, u.home.x, u.home.z, u.run * .6, dt) < 1 || u.t <= 0) { u.state = 'idle'; u.home = { x: u.x, z: u.z }; } return; }
     if (!hush && u.mood === 'wild' && d < 5 && this.stealth <= 0 && !this.lit(h.x, h.z)) { this.provoke(u); return; }
-    if (!hush && u.mood === 'calm' && d < 1.5 && h.moving) { u.state = 'flee'; u.from = h; u.t = .8; return; }
+    if (!hush && u.mood === 'calm' && d < 1.5 && h.moving && !lit('gentle')) { u.state = 'flee'; u.from = h; u.t = .8; return; }
     // daily life: graze, drift, paddle, keep near the herd
     u.t -= dt; if (u.go) { if (this.toward(u, u.go.x, u.go.z, u.walk * (u.flying ? 1.5 : 1), dt) < .2 || u.t < -5) { u.go = null; u.t = u.flying || u.wet ? .2 + Math.random() : 1 + Math.random() * 4; } return; } u.moving = false;
     if (u.t > 0) return; const L = u.herd?.lead, c = L && L !== u && L.m.hp > 0 && this.units.includes(L) ? L : u.home, R = L === u ? 5 : c === L ? 2.2 : 3.5, a = Math.random() * 6.3, q = { x: c.x + Math.cos(a) * R * Math.random(), z: c.z + Math.sin(a) * R * Math.random() }; u.t = 0;
@@ -101,7 +101,7 @@ const Life = {
   friend(u, dt, hush) {
     const h = this.hero, d = dist(u, h); if (d > 11) { u.x = h.x + (Math.random() - .5); u.z = h.z + .2; u.pop = .4; this.burst(u.x, u.z, 'star', 6); return; }
     if (!hush) { const foe = this.units.filter(q => q.team === 'wild' && q.state === 'chase' && dist(q, h) < 5).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (foe) { u.go = null; u.guard = true; const k = Math.atan2(foe.z - h.z, foe.x - h.x), D = Math.max(.9, Math.min(1.5, dist(foe, h) * .6)); this.toward(u, h.x + Math.cos(k) * D, h.z + Math.sin(k) * D, u.run * 1.7, dt); return; } u.guard = false; } // step between you and trouble
-    if (u.m.hp < maxHp(u.m)) u.m.hp = Math.min(maxHp(u.m), u.m.hp + maxHp(u.m) * .008 * dt);
+    if (u.m.hp < maxHp(u.m)) u.m.hp = Math.min(maxHp(u.m), u.m.hp + maxHp(u.m) * (lit('stride') ? .032 : .008) * dt);
     u.t -= dt; const a = u.slot * 1.57 + .8, far = d > 3.2; if (h.moving && d > 1.5) { const q = { x: h.x + Math.cos(a) * 1.5 - h.dx * .7, z: h.z + Math.sin(a) * 1.15 - h.dz * .5 }; u.go = null; this.toward(u, q.x, q.z, clamp(dist(u, q) * 3.2, 1.4, Math.max(u.run, h.speed * 1.25)), dt); return; }
     if (far) { this.toward(u, h.x + Math.cos(a) * 1.3, h.z + Math.sin(a), u.run, dt); return; } // otherwise, they are free to potter about
     if (u.go) { if (this.toward(u, u.go.x, u.go.z, u.walk * 1.1, dt) < .15 || u.t < -4) { u.go = null; u.t = .8 + Math.random() * 3.5; } return; } u.moving = false; if (u.t > 0) return; const b = Math.random() * 6.3, R = 1 + Math.random() * 1.9, q = { x: h.x + Math.cos(b) * R, z: h.z + Math.sin(b) * R }; u.t = 0; if (this.can(u, q.x, q.z)) u.go = q; else u.t = .2;
@@ -118,7 +118,7 @@ const Life = {
     const vis = this.units.filter(u => !u.hidden && dist(u, h) < 14); // nobody stands inside anybody
     for (let i = 0; i < vis.length; i++) { const a = vis[i]; for (let j = i + 1; j < vis.length; j++) { const b = vis[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, m = (a.r + b.r) * .9 - d; if (m > 0) { const k = Math.min(3, m * 7); this.step(a, -dx / d * k, -dz / d * k, dt); this.step(b, dx / d * k, dz / d * k, dt); } } const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz) || .01, m = a.r * .7 + .35 - d; if (m > 0 && a.state !== 'chase' && !a.guard) this.step(a, dx / d * 3, dz / d * 3, dt); }
     for (const l of [this.sparks, this.texts]) for (const q of l) q.t += dt; this.sparks = this.sparks.filter(q => q.t < q.d); this.texts = this.texts.filter(q => q.t < 1);
-    if (!hush) for (const m of Game.save.party) if (m.hp > 0 && !this.unitOf(m)) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) * .008 * dt);
+    if (!hush) for (const m of Game.save.party) if (m.hp > 0 && !this.unitOf(m)) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) * (lit('stride') ? .032 : .008) * dt);
     for (const u of vis) if (u.team === 'wild' && dist(u, h) < 8) Game.save.seen[u.m.sp] = 1;
   },
   burst(x, z, k, n = 8, y = .6, R = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = (.6 + Math.random()) * R; this.sparks.push({ x, z, y, X: x + Math.cos(a) * v, Z: z + Math.sin(a) * v * .8, k, t: 0, d: .35 + Math.random() * .3, up: .3 + Math.random() * .7 }); } },
