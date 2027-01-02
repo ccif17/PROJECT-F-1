@@ -179,66 +179,129 @@ function person(o) {
 const HAIR = ['#7a4a34', '#3f2c3c', '#d99a52', '#c9b8a8', '#a8494a', '#5a4250'], SKIN = ['#f3cfa4', '#d9a278', '#a87452', '#f8ddba', '#8a5a42'], COAT = [['#bd4453', '#98343f'], ['#4d6a8f', '#3c5578'], ['#74853a', '#5c6c30'], ['#73599b', '#5a447c'], ['#e0a040', '#b87c30'], ['#3f8a89', '#2f6b6f'], ['#efe0c4', '#cdb890']];
 const personFrom = (seed, extra = {}) => { const r = mulberry(seed), c = COAT[r() * COAT.length | 0], hat = r() < .45 && COAT[r() * COAT.length | 0]; return person({ skin: SKIN[r() * 5 | 0], hair: HAIR[r() * 6 | 0], coat: c[0], coatD: c[1], pants: '#4a4458', hat: hat && hat[0], hatD: hat && hat[1], ...extra }); };
 // ---------- The four playable characters, walking: 36 x 46, drawn after the portraits ----------
+// p.n() starts a new rounded part, p.n(0) draws flat details (eyes, mouths). Relief then lights every part on its own.
+// In profile (dir 'left') the staff is held out in front, and st is the stride: 1, 0 or -1.
+class Relief extends Pix {
+  constructor(w, h) { super(w, h); this.g = new Array(w * h).fill(0); this.k = 0; this.cur = 0; }
+  n(flat) { this.cur = flat === 0 ? 0 : ++this.k; return this; }
+  set(x, y, c) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this; super.set(x, y, c); if (!this.clip) this.g[y * this.w + x] = this.cur; return this; }
+  limb(pts, t, c) { for (let i = 0; i + 3 < pts.length; i += 2) { const [a, b, d, e] = pts.slice(i, i + 4), n = Math.ceil(Math.hypot(d - a, e - b) * 2) || 1; for (let j = 0; j <= n; j++) this.ell(a + (d - a) * j / n, b + (e - b) * j / n, t, t, c); } return this; }
+  mirror() { for (const a of [this.d, this.g]) for (let y = 0; y < this.h; y++) { const r = a.slice(y * this.w, (y + 1) * this.w).reverse(); for (let x = 0; x < this.w; x++) a[y * this.w + x] = r[x]; } return this; }
+  /** Treat each part as a rounded solid lit from the upper left, and let parts in front throw a little shade. */
+  light() {
+    const { w, h, g } = this, at = (a, x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : a[y * w + x], D = new Array(w * h).fill(0), max = {}, out = this.d.slice();
+    for (let r = 1; r < 9; r++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, k = g[i]; if (!k || !this.d[i] || D[i]) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (at(g, X, Y) !== k || (r > 1 && at(D, X, Y) === r - 1)) { D[i] = r; break; } } if (D[i]) max[k] = Math.max(max[k] || 0, D[i]); }
+    const H = D.map((d, i) => { if (!d) return 0; const R = Math.min(7, max[g[i]]) + .5; return Math.sqrt(Math.max(0, R * R - (R - Math.min(R, d)) ** 2)); });
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = g[i]; if (!k || !this.d[i] || this.d[i] === INK) continue; const q = (a, b) => at(g, x + a, y + b) === k ? at(H, x + a, y + b) : 0;
+      const nx = (q(-1, 0) * 2 + q(-1, -1) + q(-1, 1) - q(1, 0) * 2 - q(1, -1) - q(1, 1)) / 8, ny = (q(0, -1) * 2 + q(-1, -1) + q(1, -1) - q(0, 1) * 2 - q(-1, 1) - q(1, 1)) / 8, l = (nx * -.5 + ny * -.68 + .62) / Math.hypot(nx, ny, 1) / 1.05;
+      let s = l > .86 ? 2 : l > .7 ? 1 : l > .36 ? 0 : l > .08 ? -1 : -2; const up = at(g, x, y - 1), up2 = at(g, x, y - 2); if (up > k || (up2 > k && up === k)) s = Math.min(s, 0) - 1;
+      if (s) { const a = hex(this.d[i]), b = s > 0 ? a.map((v, j) => Math.min(255, v * 1.5 + [40, 34, 22][j])) : [38, 22, 66], t = s > 1 ? .5 : s > 0 ? .24 : s < -1 ? .38 : .2; out[i] = '#' + a.map((v, j) => Math.round(v + (b[j] - v) * t).toString(16).padStart(2, '0')).join(''); }
+    }
+    this.d = out; return this;
+  }
+}
 const HERO_ART = {
-  frodo(p, dir, L, R, b) { // wavy hair, long ears and nose, big scarf, lute across the chest, twiggy staff
+  frodo(p, dir, L, R, b, st) { // wavy hair, long ears and nose, big scarf, lute across the chest, acorn staff
     const S = '#f6c894', s = '#dca074', H = '#c8743a', h = '#9a5234', l = '#e69a4c', C = '#3f7443', c = '#2e5a3c', T = '#86ad48', F = '#bcc464', R1 = '#cc4a42', R2 = '#9c3440', W = '#936a48', w = '#6e4c3a', U = '#dc9a4c';
-    const staff = x => { p.rect(x, 9, 2, 36, W).rect(x + 1, 12, 1, 33, w); p.rect(x - 2, 4, 2, 6, W).rect(x + 2, 1, 2, 9, W).rect(x - 1, 9, 4, 2, W); p.ell(x + 1, 7, 2.6, 3.4, '#d89a48').set(x + 1, 11, '#d89a48').rect(x - 2, 3, 6, 2, '#6a4026').rect(x - 1, 2, 4, 1, '#6a4026').set(x - 1, 3, '#a8703c').set(x + 1, 3, '#a8703c').set(x + 1, 1, '#6a4026').set(x, 6, '#fbe0a0').set(x, 7, '#fbe0a0'); p.rect(x - 3, 14, 3, 1, W).rect(x + 2, 24, 2, 1, W).rect(x + 2, 36, 2, 1, W); };
-    [[10, L], [16, R]].forEach(([x, u]) => p.rect(x, 39, 4, 4 - u, '#6b5a48').rect(x - (dir === 'left' ? 1 : 0), 42 - u, 5, 3, '#6b4232'));
-    p.poly([9, 28 + b, 21, 28 + b, 24, 38, 7, 38], C); if (dir !== 'up') p.rect(9, 28 + b, 11, 10, T);
-    if (dir === 'down') { p.rect(17, 29 + b, 3, 7, F); p.rect(8, 37 + b, 14, 3, '#8a5a3c').rect(16, 37 + b, 2, 3, '#c08c54').rect(19, 37 + b, 2, 3, '#c08c54'); p.ell(15, 33 + b, 3.6, 2.8, U).line(13, 34 + b, 9, 37 + b, '#b47438', 2).ell(8, 38 + b, 2.4, 2.2, U); p.in(() => p.line(17, 31 + b, 12, 35 + b, '#8a5a3c')); p.rect(5, 29 + b, 3, 7, C).rect(22, 29 + b, 6, 3, C).rect(26, 28 + b, 2, 3, S); staff(29); p.rect(28, 27 + b, 4, 4, S); }
-    if (dir === 'left') { p.rect(8, 37 + b, 13, 3, '#8a5a3c'); p.ell(17, 33 + b, 3, 3, U); staff(4); p.rect(7, 29 + b, 8, 3, C).rect(3, 28 + b, 4, 4, S); }
-    if (dir === 'up') { p.in(() => p.rect(15, 28, 1, 12, c)); p.line(19, 30 + b, 11, 36 + b, '#b47438', 2).ell(11, 36 + b, 4, 3.4, U); staff(3); p.rect(5, 29 + b, 4, 3, C); }
-    p.ell(15, 20 + b, 7, 6.2, dir === 'up' ? H : S);
-    if (dir !== 'left') { p.poly([9, 19 + b, 0, 13 + b, 4, 20 + b, 9, 23 + b], S).poly([21, 19 + b, 29, 12 + b, 26, 19 + b, 21, 23 + b], S); p.line(4, 16 + b, 8, 20 + b, s).line(25, 16 + b, 22, 20 + b, s); } else { p.poly([16, 18 + b, 27, 12 + b, 23, 20 + b, 17, 23 + b], S).line(23, 16 + b, 18, 20 + b, s); }
-    p.ell(10, 14 + b, 6.5, 5, H).ell(19, 12 + b, 4.6, 5, H).ell(14, 10 + b, 5, 3, H); if (dir === 'up') p.ell(15, 18 + b, 7.4, 6, H); p.rect(5, 16 + b, 3, 3, H).rect(21, 15 + b, 2, 4, H);
-    p.in(() => { p.ell(9, 12 + b, 3, 2, l); p.rect(18, 9 + b, 3, 1, l); p.line(15, 9 + b, 15, 13 + b, h); p.rect(6, 17 + b, 3, 1, h); });
-    if (dir === 'down') { p.poly([11, 17 + b, 15, 14 + b, 19, 17 + b], S); p.rect(11, 18 + b, 1, 3, INK).rect(18, 18 + b, 1, 3, INK).rect(10, 17 + b, 3, 1, h).rect(17, 17 + b, 3, 1, h); p.poly([14, 20 + b, 20, 22 + b, 20, 23 + b, 14, 23 + b], '#f2b084').rect(15, 23 + b, 5, 1, '#d48a68'); p.rect(12, 24 + b, 4, 1, '#a8583f'); }
-    if (dir === 'left') { p.rect(10, 18 + b, 1, 3, INK).rect(9, 17 + b, 3, 1, h); p.poly([8, 20 + b, 3, 22 + b, 3, 23 + b, 9, 23 + b], '#f2b084'); p.rect(9, 24 + b, 3, 1, '#a8583f'); }
-    p.rect(8, 26 + b, 14, 3, R1).rect(7, 27 + b, 16, 2, R1); p.in(() => { p.rect(8, 28 + b, 13, 1, R2).rect(10, 26 + b, 9, 1, '#e86a54'); });
+    const staff = x => { p.n().rect(x, 9, 2, 36, W).rect(x - 3, 14, 3, 1, W).rect(x + 2, 24, 2, 1, W).rect(x + 2, 36, 2, 1, W); p.n().ell(x + 1, 7, 2.6, 3.4, '#d89a48').set(x + 1, 11, '#d89a48'); p.n().rect(x - 2, 3, 6, 2, '#7a4a2c').rect(x - 1, 2, 4, 1, '#7a4a2c').set(x - 1, 4, '#a8703c').set(x + 1, 4, '#a8703c').set(x + 1, 1, '#7a4a2c').n(0).set(x, 6, '#fbe0a0').set(x, 7, '#fbe0a0'); };
+    if (dir === 'left') {
+      staff(3); p.n().limb([17, 30 + b, 11, 32 + b, 6, 30 + b], 1.5, c); // far arm
+      const a = st ? 17 - st * 4 : 15, z = st ? 17 + st * 4 : 18, u = st > 0 ? 1 : 0, v = st < 0 ? 1 : 0; p.n().rect(a, 38, 4, 5 - v, '#554638').rect(a - 2, 42 - v, 6, 3, '#54332a'); p.n().rect(z, 38, 4, 5 - u, '#6b5a48').rect(z - 2, 42 - u, 6, 3, '#7a4c38');
+      p.n().poly([14, 27 + b, 22, 27 + b, 25, 39, 12, 39], C); p.in(() => p.poly([11, 27 + b, 17, 27 + b, 17, 39, 11, 39], T)); p.n().rect(12, 36 + b, 13, 2, '#8a5a3c').n(0).rect(13, 36 + b, 2, 2, '#e0b04e');
+      p.n().limb([25, 31 + b, 30, 24 + b], .9, '#9a6238'); p.n().ell(24, 34 + b, 4, 4.4, U); p.in(() => p.ell(24, 34 + b, 1.3, 1.4, '#7a4a2c'));
+      p.n().poly([22, 27 + b, 28, 29 + b, 29, 34 + b, 26, 32 + b, 22, 30 + b], R2); // scarf tail
+      p.n().ell(18.5, 19 + b, 6.8, 6.6, S).poly([12, 19 + b, 12, 23 + b, 14, 26 + b, 20, 26 + b, 20, 18 + b], S); p.n().poly([13, 18 + b, 10, 20 + b, 6, 22 + b, 6, 24 + b, 10, 24 + b, 14, 23 + b], '#f4b488'); // head, then the nose
+      p.n(0).rect(13, 18 + b, 1, 3, INK).rect(12, 16 + b, 3, 1, h).rect(12, 25 + b, 3, 1, '#a8583f').set(16, 22 + b, '#f0a080').set(17, 22 + b, '#f0a080');
+      p.n().ell(23, 17 + b, 4.6, 7, H).ell(19, 12 + b, 8.2, 5.2, H).poly([11, 13 + b, 17, 10 + b, 19, 17 + b, 15, 16 + b, 12, 17 + b], H); p.in(() => { p.rect(14, 12 + b, 1, 4, h).rect(20, 10 + b, 1, 5, h).rect(25, 13 + b, 1, 8, h).rect(16, 9 + b, 3, 1, l).rect(22, 9 + b, 2, 1, l); });
+      p.n().poly([19, 19 + b, 22, 17 + b, 30, 12 + b, 27, 18 + b, 22, 23 + b, 19, 22 + b], S); p.in(() => p.line(26, 15 + b, 21, 20 + b, s));
+      p.n().rect(13, 26 + b, 12, 3, R1).rect(12, 27 + b, 14, 2, R1); p.in(() => p.rect(14, 28 + b, 11, 1, R2));
+      p.n().limb([20, 31 + b, 15, 34 + b, 8, 31 + b], 1.9, C); p.n().ell(5.5, 30.5 + b, 2.3, 2.2, S); return;
+    }
+    [[10, L], [16, R]].forEach(([x, u]) => p.n().rect(x, 39, 4, 4 - u, '#6b5a48').rect(x, 42 - u, 5, 3, '#6b4232'));
+    p.n().poly([9, 28 + b, 21, 28 + b, 24, 38, 7, 38], C); if (dir !== 'up') p.in(() => p.rect(9, 28 + b, 11, 10, T));
+    if (dir === 'down') { p.in(() => p.rect(17, 29 + b, 3, 7, F)); p.n().rect(8, 37 + b, 14, 3, '#8a5a3c'); p.in(() => p.rect(16, 37 + b, 2, 3, '#c08c54').rect(19, 37 + b, 2, 3, '#c08c54')); p.n().line(13, 34 + b, 9, 37 + b, '#b47438', 2); p.n().ell(15, 33 + b, 3.6, 2.8, U).ell(8, 38 + b, 2.4, 2.2, U); p.in(() => p.line(17, 31 + b, 12, 35 + b, '#8a5a3c')); p.n().rect(5, 29 + b, 3, 7, C); p.n().rect(22, 29 + b, 6, 3, C); staff(29); p.n().rect(28, 27 + b, 4, 4, S); }
+    if (dir === 'up') { p.in(() => p.rect(15, 28, 1, 12, c)); p.n().line(19, 30 + b, 11, 36 + b, '#b47438', 2); p.n().ell(11, 36 + b, 4, 3.4, U); staff(3); p.n().rect(5, 29 + b, 4, 3, C); }
+    p.n().poly([10, 19 + b, 0, 13 + b, 4, 20 + b, 10, 23 + b], S); p.n().poly([20, 19 + b, 29, 12 + b, 26, 19 + b, 20, 23 + b], S); p.in(() => p.line(4, 16 + b, 8, 20 + b, s).line(25, 16 + b, 22, 20 + b, s)); p.n().ell(15, 20 + b, 7, 6.2, dir === 'up' ? H : S);
+    if (dir === 'down') { p.n(0).rect(11, 18 + b, 1, 3, INK).rect(18, 18 + b, 1, 3, INK).rect(12, 24 + b, 4, 1, '#a8583f'); p.n().poly([14, 19 + b, 16, 19 + b, 20, 22 + b, 20, 23 + b, 14, 23 + b], '#f4b488'); p.n(0).rect(15, 23 + b, 5, 1, '#d48a68'); }
+    p.n().ell(10, 14 + b, 6.5, 5, H).ell(19, 12 + b, 4.6, 5, H).ell(14, 10 + b, 5, 3, H); if (dir === 'up') p.ell(15, 18 + b, 7.4, 6, H); p.rect(5, 16 + b, 3, 3, H).rect(21, 15 + b, 2, 4, H);
+    p.in(() => { p.rect(18, 9 + b, 3, 1, l).line(15, 9 + b, 15, 13 + b, h).rect(6, 17 + b, 3, 1, h); if (dir === 'up') for (const x of [10, 14, 19]) p.rect(x, 15 + b, 1, 7, h); });
+    if (dir === 'down') { p.n(0).poly([11, 17 + b, 15, 14 + b, 19, 17 + b], S).rect(10, 17 + b, 3, 1, h).rect(17, 17 + b, 3, 1, h); }
+    p.n().rect(8, 26 + b, 14, 3, R1).rect(7, 27 + b, 16, 2, R1); p.in(() => p.rect(8, 28 + b, 13, 1, R2));
   },
-  laszlo(p, dir, L, R, b) { // tall flared hat, huge white beard, patterned belly, fringed shawl, clawed staff
-    const S = '#eeb488', B = '#e8dccb', BB = '#ffffff', bd = '#bfb0aa', H = '#b84048', h = '#8c2e40', Y = '#ecc05c', P = '#6e4484', O = '#cc8438', o = '#a06030', T = '#3f8890', G = '#9aa0b4', g = '#70768e';
-    const staff = x => { p.rect(x, 12, 2, 30, '#886048').rect(x + 1, 12, 1, 30, '#64443a'); p.poly([x - 2, 4, x + 4, 4, x + 4, 11, x + 2, 14, x, 14, x - 2, 11], G); p.rect(x - 2, 2, 1, 4, G).rect(x + 3, 2, 1, 4, G).rect(x + .5, 0, 1, 3, G); p.ell(x + 1, 6, 2, 3, '#ffc850').set(x, 5, '#ffffff'); p.ell(x + 1, 41, 2, 1.6, G).ell(x + 1, 44, 2, 1.6, g); };
-    [[9, L], [17, R]].forEach(([x, u]) => p.rect(x, 43 - u, 5, 2, '#4a3040'));
-    p.ell(15, 36, 10, 8, P).rect(6, 36, 19, 6, P); p.in(() => { for (let x = 6; x < 26; x += 3) p.rect(x, 41, 1, 2, '#9a6cb0'); });
-    if (dir === 'down') { p.ell(15, 33 + b, 8, 8, T); p.in(() => { p.rect(7, 37 + b, 16, 3, Y); for (let x = 8; x < 23; x += 4) p.set(x, 38 + b, '#8c2e40').set(x + 1, 37 + b, '#8c2e40').set(x + 2, 38 + b, '#8c2e40').set(x + 3, 39 + b, '#8c2e40'); }); p.poly([9, 25 + b, 4, 29 + b, 2, 39 + b, 7, 40 + b, 9, 32 + b], O).rect(2, 38 + b, 6, 3, '#e4c47c'); p.poly([21, 25 + b, 26, 29 + b, 26, 35 + b, 22, 34 + b], O); p.rect(25, 28 + b, 4, 3, S).rect(23, 30 + b, 4, 6, '#e4c47c'); staff(29); p.rect(28, 27 + b, 4, 4, S); }
-    if (dir === 'left') { p.poly([12, 25 + b, 21, 26 + b, 25, 39 + b, 13, 39 + b], O); p.in(() => p.rect(12, 37 + b, 13, 2, '#e4c47c')); staff(3); p.rect(6, 28 + b, 9, 4, '#e4c47c').rect(2, 28 + b, 4, 4, S); }
-    if (dir === 'up') { p.poly([9, 25 + b, 21, 25 + b, 27, 39 + b, 15, 43, 3, 39 + b], O); p.in(() => { p.line(3, 37 + b, 15, 41 + b, '#e4c47c', 2); p.line(27, 37 + b, 15, 41 + b, '#e4c47c', 2); p.rect(15, 26 + b, 1, 15, o); }); staff(3); }
-    p.rect(9, 16 + b, 12, 9, dir === 'up' ? B : S); if (dir !== 'left') p.ell(8, 21 + b, 1.8, 2, S).ell(22, 20 + b, 1.8, 2, S); else p.ell(18, 21 + b, 1.8, 2, S);
-    if (dir === 'down') { p.poly([8, 22 + b, 22, 22 + b, 23, 32 + b, 20, 35 + b, 15, 36 + b, 10, 35 + b, 7, 32 + b], B); p.in(() => { p.rect(10, 33 + b, 1, 2, bd).rect(14, 34 + b, 1, 2, bd).rect(18, 33 + b, 1, 2, bd).rect(21, 24 + b, 2, 9, bd); }); p.rect(11, 19 + b, 2, 2, INK).rect(17, 19 + b, 2, 2, INK).rect(10, 18 + b, 4, 1, '#8c5a4a').rect(16, 18 + b, 4, 1, '#8c5a4a').rect(14, 18 + b, 2, 5, '#f8c89c').rect(15, 22 + b, 2, 1, '#cc8c6c'); p.poly([14, 22 + b, 11, 23 + b, 9, 30 + b, 12, 30 + b, 15, 24 + b], BB).poly([15, 22 + b, 19, 23 + b, 21, 29 + b, 18, 29 + b, 15, 24 + b], BB); p.line(11, 30 + b, 14, 25 + b, bd).line(18, 29 + b, 16, 25 + b, bd); }
-    if (dir === 'left') { p.poly([7, 22 + b, 17, 21 + b, 17, 31 + b, 12, 35 + b, 6, 33 + b], B); p.rect(10, 19 + b, 2, 2, INK).rect(9, 18 + b, 4, 1, '#8c5a4a').rect(7, 19 + b, 2, 4, '#f8c89c'); p.poly([7, 22 + b, 12, 23 + b, 12, 29 + b, 9, 30 + b, 8, 25 + b], BB).line(10, 29 + b, 10, 25 + b, bd); }
-    if (dir === 'up') p.rect(9, 23 + b, 12, 4, B);
-    p.poly([9, 15 + b, 11, 9 + b, 10, 6 + b, 20, 6 + b, 18, 9 + b, 21, 15 + b], H).rect(8, 5 + b, 3, 2, H).rect(19, 5 + b, 3, 2, H); p.in(() => { p.rect(17, 7 + b, 4, 8, h); p.rect(12, 9 + b, 1, 5, '#dc5c54'); }); p.rect(8, 15 + b, 14, 3, Y).rect(8, 17 + b, 14, 1, '#c49040');
+  laszlo(p, dir, L, R, b, st) { // tall flared hat, huge white beard, patterned belly, fringed shawl, clawed staff
+    const S = '#eeb488', B = '#e8dccb', BB = '#ffffff', bd = '#bfb0aa', H = '#b84048', h = '#8c2e40', Y = '#ecc05c', P = '#6e4484', O = '#cc8438', o = '#a06030', T = '#3f8890', G = '#9aa0b4', g = '#70768e', N = '#f8c89c';
+    const staff = x => { p.n().rect(x, 12, 2, 30, '#886048'); p.n().poly([x - 2, 4, x + 4, 4, x + 4, 11, x + 2, 14, x, 14, x - 2, 11], G).rect(x - 2, 2, 1, 4, G).rect(x + 3, 2, 1, 4, G).rect(x + .5, 0, 1, 3, G); p.n().ell(x + 1, 6, 2, 3, '#ffc850').n(0).set(x, 5, '#ffffff'); p.n().ell(x + 1, 41, 2, 1.6, G); p.n().ell(x + 1, 44, 2, 1.6, g); };
+    const weave = (x0, x1) => p.in(() => { p.rect(x0, 37 + b, x1 - x0, 3, Y); for (let x = x0; x < x1; x += 4) p.set(x, 38 + b, h).set(x + 1, 37 + b, h).set(x + 2, 38 + b, h).set(x + 3, 39 + b, h); });
+    if (dir === 'left') {
+      staff(3); p.n().rect(st ? 15 - st * 5 : 13, 42, 6, 3, '#38243a'); p.n().rect(st ? 15 + st * 5 : 18, 42, 6, 3, '#54384a');
+      p.n().ell(18, 36, 9.5, 8, P).rect(9, 36, 18, 6, P); p.in(() => { for (let x = 9; x < 28; x += 3) p.rect(x, 41, 1, 2, '#9a6cb0'); }); p.n().ell(15, 33 + b, 7.5, 7.5, T); weave(7, 24);
+      p.n().poly([15, 24 + b, 23, 24 + b, 27, 31 + b, 29, 39 + b, 18, 41 + b, 17, 32 + b], O); p.in(() => { p.line(17, 39 + b, 29, 37 + b, '#e4c47c', 2); p.line(23, 27 + b, 24, 38 + b, o); });
+      p.n().ell(17, 20 + b, 6.6, 6.2, S); p.n().poly([20, 17 + b, 24, 17 + b, 25, 26 + b, 21, 28 + b], B); p.in(() => p.rect(22, 19 + b, 1, 7, bd)); // head, white hair behind
+      p.n().poly([10, 22 + b, 19, 20 + b, 20, 27 + b, 17, 33 + b, 12, 36 + b, 8, 33 + b, 7, 27 + b], B); p.in(() => p.rect(11, 31 + b, 1, 4, bd).rect(14, 29 + b, 1, 5, bd).rect(17, 25 + b, 1, 6, bd));
+      p.n().ell(9.5, 21 + b, 2.5, 2.2, N); p.n().poly([8, 23 + b, 12, 22 + b, 17, 24 + b, 18, 28 + b, 14, 27 + b, 10, 26 + b], BB);
+      p.n(0).rect(12, 19 + b, 2, 2, INK).rect(10, 18 + b, 5, 1, '#8c5a4a'); p.n().ell(19, 21 + b, 2, 2.5, S);
+      p.n().poly([12, 15 + b, 14, 9 + b, 12, 5 + b, 25, 5 + b, 22, 9 + b, 24, 15 + b], H).rect(11, 4 + b, 3, 2, H).rect(23, 4 + b, 3, 2, H); p.in(() => p.line(20, 7 + b, 21, 14 + b, h)); p.n().rect(11, 15 + b, 14, 3, Y); p.in(() => p.rect(11, 17 + b, 14, 1, '#c49040'));
+      p.n().limb([21, 29 + b, 16, 33 + b, 10, 32 + b], 2.6, O); p.n().ell(9.5, 31.5 + b, 2, 2.8, '#e4c47c'); p.n().ell(5.5, 30.5 + b, 2.5, 2.3, S); return;
+    }
+    [[9, L], [17, R]].forEach(([x, u]) => p.n().rect(x, 43 - u, 5, 2, '#4a3040'));
+    p.n().ell(15, 36, 10, 8, P).rect(6, 36, 19, 6, P); p.in(() => { for (let x = 6; x < 26; x += 3) p.rect(x, 41, 1, 2, '#9a6cb0'); });
+    if (dir === 'down') { p.n().ell(15, 33 + b, 8, 8, T); weave(8, 23); p.n().poly([9, 25 + b, 4, 29 + b, 2, 39 + b, 7, 40 + b, 9, 32 + b], O); p.in(() => p.rect(2, 38 + b, 6, 3, '#e4c47c')); p.n().poly([21, 25 + b, 26, 29 + b, 26, 35 + b, 22, 34 + b], O); p.n().rect(23, 30 + b, 4, 6, '#e4c47c'); p.n().rect(25, 28 + b, 4, 3, S); staff(29); p.n().rect(28, 27 + b, 4, 4, S); }
+    if (dir === 'up') { p.n().poly([9, 25 + b, 21, 25 + b, 27, 39 + b, 15, 43, 3, 39 + b], O); p.in(() => { p.line(3, 37 + b, 15, 41 + b, '#e4c47c', 2); p.line(27, 37 + b, 15, 41 + b, '#e4c47c', 2); p.rect(15, 26 + b, 1, 15, o); }); staff(3); }
+    p.n().ell(8, 20 + b, 1.8, 2, S); p.n().ell(22, 20 + b, 1.8, 2, S); p.n().rect(9, 16 + b, 12, 9, dir === 'up' ? B : S);
+    if (dir === 'down') { p.n().poly([8, 22 + b, 22, 22 + b, 23, 32 + b, 20, 35 + b, 15, 36 + b, 10, 35 + b, 7, 32 + b], B); p.in(() => p.rect(10, 32 + b, 1, 3, bd).rect(14, 31 + b, 1, 5, bd).rect(18, 32 + b, 1, 3, bd)); p.n(0).rect(11, 19 + b, 2, 2, INK).rect(17, 19 + b, 2, 2, INK).rect(10, 18 + b, 4, 1, '#8c5a4a').rect(16, 18 + b, 4, 1, '#8c5a4a'); p.n().poly([14, 22 + b, 11, 23 + b, 9, 30 + b, 12, 30 + b, 15, 24 + b], BB); p.n().poly([15, 22 + b, 19, 23 + b, 21, 29 + b, 18, 29 + b, 15, 24 + b], BB); p.n().ell(15, 20.5 + b, 2, 2.6, N); }
+    if (dir === 'up') { p.rect(9, 23 + b, 12, 4, B); p.in(() => { for (const x of [11, 15, 18]) p.rect(x, 19 + b, 1, 7, bd); }); }
+    p.n().poly([9, 15 + b, 11, 9 + b, 10, 6 + b, 20, 6 + b, 18, 9 + b, 21, 15 + b], H).rect(8, 5 + b, 3, 2, H).rect(19, 5 + b, 3, 2, H); p.in(() => p.line(17, 8 + b, 18, 14 + b, h)); p.n().rect(8, 15 + b, 14, 3, Y); p.in(() => p.rect(8, 17 + b, 14, 1, '#c49040'));
   },
-  taimal(p, dir, L, R, b) { // long parted silver hair, pointed ears, medallion, horned staff with an eye
-    const S = '#8c7cb8', s = '#6c5c98', H = '#dfe4f4', h = '#aeb6d4', C = '#363c70', c = '#272b54', Y = '#f6cf5b', W = '#5c4e7c', w = '#43385e';
-    const staff = x => { p.rect(x, 12, 2, 33, W).rect(x + 1, 12, 1, 33, w); p.ell(x + 1, 8, 3.2, 5, W).rect(x - 2, 0, 1, 6, W).rect(x + 3, 0, 1, 6, W).set(x - 3, 2, W).set(x + 4, 2, W).set(x - 3, 9, W).set(x + 4, 9, W); p.ell(x + 1, 6, 2, 2.6, '#c07cf0').rect(x, 6, 2, 1, INK).set(x, 5, '#ffffff'); };
-    [[10, L], [16, R]].forEach(([x, u]) => p.rect(x, 43 - u, 4, 2, '#1f2344'));
-    p.poly([10, 25 + b, 20, 25 + b, 25, 43, 5, 43], C); p.in(() => { p.poly([18, 25, 22, 25, 26, 44, 20, 44], c); p.rect(4, 42, 24, 1, '#5a62a8'); p.line(10, 33, 8, 42, c); });
-    if (dir === 'down') { p.poly([12, 24 + b, 18, 24 + b, 15, 29 + b], S); p.in(() => { p.line(12, 25 + b, 14, 31 + b, h).line(18, 25 + b, 16, 31 + b, h); }); p.ell(15.5, 32.5 + b, 1.9, 2, Y).set(12, 31 + b, Y).set(18, 31 + b, Y); p.rect(22, 29 + b, 5, 4, C); staff(28); p.rect(27, 28 + b, 4, 4, S); }
-    if (dir === 'left') { staff(4); p.poly([14, 28 + b, 7, 29 + b, 7, 33 + b, 15, 34 + b], c); p.rect(3, 29 + b, 4, 4, S); } if (dir === 'up') staff(3);
-    if (dir === 'up') { p.ell(15, 17 + b, 7, 7, H).rect(8, 17 + b, 14, 14, H); p.in(() => { for (const x of [10, 14, 18]) p.rect(x, 15 + b, 1, 16, h); }); p.poly([8, 18 + b, 5, 13 + b, 9, 16 + b], S).poly([22, 18 + b, 25, 13 + b, 21, 16 + b], S); return; }
-    p.ell(15, 17 + b, 7, 7, H);
-    if (dir === 'down') { p.poly([10, 15 + b, 15, 12 + b, 20, 15 + b, 20, 22 + b, 15, 26 + b, 10, 22 + b], S); p.rect(8, 16 + b, 2, 12, H).rect(20, 16 + b, 2, 12, H).rect(7, 21 + b, 2, 9, H).rect(21, 21 + b, 2, 9, H); p.in(() => { p.rect(7, 27 + b, 2, 3, h).rect(21, 27 + b, 2, 3, h).line(15, 10 + b, 15, 12 + b, h); }); p.poly([8, 20 + b, 4, 14 + b, 9, 16 + b], S).poly([22, 20 + b, 26, 14 + b, 21, 16 + b], S); p.rect(11, 17 + b, 3, 1, h).rect(16, 17 + b, 3, 1, h).rect(11, 18 + b, 3, 1, INK).rect(16, 18 + b, 3, 1, INK).rect(11, 19 + b, 3, 1, '#f0e4ff').rect(16, 19 + b, 3, 1, '#f0e4ff').set(13, 19 + b, '#7c40b8').set(16, 19 + b, '#7c40b8'); p.rect(15, 18 + b, 1, 4, s).rect(13, 23 + b, 4, 1, s); }
-    if (dir === 'left') { p.poly([8, 15 + b, 14, 13 + b, 15, 24 + b, 11, 25 + b, 8, 22 + b], S); p.rect(15, 15 + b, 6, 15, H); p.in(() => { p.rect(18, 17 + b, 1, 13, h); p.rect(15, 28 + b, 6, 2, h); }); p.rect(9, 18 + b, 3, 1, INK).rect(9, 19 + b, 3, 1, '#f0e4ff').set(9, 19 + b, '#7c40b8').rect(7, 19 + b, 1, 3, S); p.poly([14, 20 + b, 20, 13 + b, 18, 20 + b, 15, 22 + b], S); }
+  taimal(p, dir, L, R, b, st) { // long parted silver hair, pointed ears, medallion, horned staff with an eye
+    const S = '#8c7cb8', s = '#6c5c98', H = '#d6dcf0', h = '#a4accc', C = '#3e4580', c = '#2b3060', Y = '#f6cf5b', W = '#64558a';
+    const staff = x => { p.n().rect(x, 12, 2, 33, W); p.n().ell(x + 1, 8, 3.2, 5, W).rect(x - 2, 0, 1, 6, W).rect(x + 3, 0, 1, 6, W).set(x - 3, 2, W).set(x + 4, 2, W).set(x - 3, 9, W).set(x + 4, 9, W); p.n().ell(x + 1, 6, 2, 2.6, '#c07cf0').n(0).rect(x, 6, 2, 1, INK).set(x, 5, '#ffffff'); };
+    if (dir === 'left') {
+      staff(3); p.n().rect(st ? 16 - st * 5 : 13, 42, 5, 3, '#181b38'); p.n().rect(st ? 16 + st * 5 : 18, 42, 5, 3, '#2c3264');
+      p.n().poly([14, 25 + b, 22, 25 + b, 25, 33, 28, 43, 10, 43, 13, 33], C); p.in(() => { p.line(18, 30 + b, 16, 43, c).line(22, 32 + b, 24, 43, c).rect(9, 42, 20, 1, '#6a72b8'); });
+      p.n().rect(14, 23 + b, 5, 4, s); p.n().ell(16.5, 17 + b, 5.6, 6.2, S).poly([11, 18 + b, 11, 23 + b, 13, 26 + b, 16, 25 + b, 19, 21 + b], S); p.n().poly([12, 17 + b, 8, 21 + b, 8, 22 + b, 12, 22 + b], S); // neck, head, nose
+      p.n(0).rect(11, 17 + b, 4, 1, h).rect(12, 18 + b, 3, 1, INK).rect(12, 19 + b, 2, 1, '#f0e4ff').set(12, 19 + b, '#9a50e0').rect(11, 23 + b, 3, 1, s);
+      p.n().poly([17, 13 + b, 26, 15 + b, 27, 24 + b, 28, 32 + b, 24, 35 + b, 20, 32 + b, 18, 24 + b], H).ell(19, 14 + b, 7.4, 5.4, H); p.in(() => p.line(21, 16 + b, 22, 31 + b, h).line(24, 14 + b, 25, 32 + b, h).line(13, 13 + b, 17, 10 + b, h));
+      p.n().poly([14, 13 + b, 17, 13 + b, 18, 20 + b, 17, 28 + b, 15, 26 + b, 16, 19 + b], H); // lock in front of the ear
+      p.n().poly([17, 19 + b, 20, 16 + b, 28, 10 + b, 25, 18 + b, 20, 22 + b, 18, 22 + b], S); p.in(() => p.line(25, 13 + b, 20, 19 + b, s));
+      p.n().poly([21, 28 + b, 21, 33 + b, 15, 37 + b, 9, 34 + b, 8, 29 + b, 14, 30 + b], C); p.in(() => p.line(8, 29 + b, 9, 34 + b, '#6a72b8')); p.n().ell(5.5, 31 + b, 2.4, 2.1, S); p.n().ell(12.5, 28.5 + b, 1.8, 2, Y); return;
+    }
+    [[10, L], [16, R]].forEach(([x, u]) => p.n().rect(x, 43 - u, 4, 2, '#1f2344'));
+    p.n().poly([10, 25 + b, 20, 25 + b, 25, 43, 5, 43], C); p.in(() => { p.rect(4, 42, 24, 1, '#6a72b8'); p.line(11, 33, 9, 42, c).line(19, 33, 21, 42, c); });
+    if (dir === 'down') { p.n(0).poly([12, 24 + b, 18, 24 + b, 15, 29 + b], s); p.in(() => p.line(12, 25 + b, 14, 31 + b, h).line(18, 25 + b, 16, 31 + b, h)); p.n().ell(15.5, 32.5 + b, 1.9, 2, Y).set(12, 31 + b, Y).set(18, 31 + b, Y); p.n().rect(21, 29 + b, 6, 4, C); staff(28); p.n().rect(27, 28 + b, 4, 4, S); } else staff(3);
+    if (dir === 'up') { p.n().poly([9, 19 + b, 4, 12 + b, 10, 16 + b], S); p.n().poly([21, 19 + b, 26, 12 + b, 20, 16 + b], S); p.n().ell(15, 17 + b, 7, 7, H).poly([8, 17 + b, 22, 17 + b, 23, 30 + b, 19, 33 + b, 15, 32 + b, 11, 33 + b, 7, 30 + b], H); p.in(() => { for (const x of [10, 14, 19]) p.rect(x, 15 + b, 1, 17, h); }); return; }
+    p.n().poly([9, 20 + b, 4, 14 + b, 10, 16 + b], S); p.n().poly([21, 20 + b, 26, 14 + b, 20, 16 + b], S); p.n().ell(15, 17 + b, 7, 7, H); p.n().poly([10, 15 + b, 15, 12 + b, 20, 15 + b, 20, 22 + b, 17, 26 + b, 13, 26 + b, 10, 22 + b], S);
+    p.n().poly([8, 15 + b, 11, 14 + b, 10, 20 + b, 10, 28 + b, 8, 30 + b, 6, 28 + b], H); p.n().poly([22, 15 + b, 19, 14 + b, 20, 20 + b, 20, 28 + b, 22, 30 + b, 24, 28 + b], H);
+    p.n(0).rect(11, 17 + b, 3, 1, h).rect(16, 17 + b, 3, 1, h).rect(11, 18 + b, 3, 1, INK).rect(16, 18 + b, 3, 1, INK).rect(11, 19 + b, 3, 1, '#f0e4ff').rect(16, 19 + b, 3, 1, '#f0e4ff').set(13, 19 + b, '#7c40b8').set(16, 19 + b, '#7c40b8').rect(15, 19 + b, 1, 3, '#a898d0').set(16, 21 + b, s).rect(13, 23 + b, 4, 1, s).rect(15, 10 + b, 1, 3, h);
   },
-  smerz(p, dir, L, R, b) { // round glasses, bat ears, toothy grin, orange scarf, flask-topped crooked staff
-    const S = '#98b64e', s = '#708c40', l = '#bcd468', E = '#c88478', F = '#d85c3c', f = '#a83c38', C = '#6e4638', c = '#51322e', Y = '#ecb848', W = '#805844', G = '#68c4b4';
-    const staff = (x, k) => { p.line(x, 44, x + k * 3, 30, W, 2).line(x + k * 3, 30, x + k * 3, 24, W, 2).line(x + k * 3, 24, x + k * 5, 15, W, 2); const X = x + k * 5 + 1; p.rect(X - 2, 11, 4, 1, Y).rect(X - 3, 13, 5, 2, Y).rect(X - 1, 12, 3, 1, '#b88034'); p.ell(X, 7, 4.2, 3.6, G).rect(X - 1, 1, 3, 4, G).rect(X - 2, 0, 5, 1, G); p.ell(X, 7, 2.6, 2.2, '#ffd458').rect(X - 1, 6, 2, 2, '#a03430'); p.rect(X + k * 3, 13, 1, 4, '#5c3e36').rect(X + k * 3 - 1, 17, 3, 2, '#f4ead2').rect(X + k * 3, 19, 1, 2, '#f4ead2'); };
-    [[10, L], [16, R]].forEach(([x, u]) => p.rect(x, 41, 3, 3 - u, s).rect(x - (dir === 'left' ? 2 : 1), 43 - u, 5, 2, S));
-    p.rect(8, 32 + b, 14, 9 - b, C); p.in(() => { p.rect(18, 32, 5, 10, c); p.rect(8, 40, 14, 1, c); p.rect(8, 35 + b, 14, 1, c); }); if (dir === 'down') p.ell(14, 35.5 + b, 2.6, 2.1, Y).rect(13, 35 + b, 2, 1, '#8a5a24');
-    if (dir === 'down') { staff(22, 1); p.rect(22, 31 + b, 4, 3, S).rect(25, 25 + b, 4, 4, S).rect(6, 32 + b, 3, 6, f).rect(6, 37 + b, 3, 2, S); } if (dir === 'left') { staff(8, -1); p.rect(6, 31 + b, 6, 3, f).rect(3, 29 + b, 4, 4, S); } if (dir === 'up') staff(8, -1);
-    const X = dir === 'left' ? 14 : 15; if (dir === 'left') p.poly([17, 20 + b, 28, 13 + b, 26, 22 + b, 18, 26 + b], S).poly([20, 20 + b, 26, 16 + b, 24, 21 + b, 20, 23 + b], E); else { p.poly([8, 19 + b, -1, 15 + b, 2, 22 + b, 7, 26 + b, 9, 25 + b], S).poly([22, 19 + b, 29, 13 + b, 28, 20 + b, 23, 25 + b, 21, 25 + b], S); if (dir === 'down') p.poly([7, 20 + b, 2, 17 + b, 4, 22 + b, 8, 24 + b], E).poly([23, 20 + b, 27, 16 + b, 26, 20 + b, 23, 23 + b], E); }
-    p.ell(X, 21 + b, 7.5, 7, S).rect(X - 6, 21 + b, 12, 9, S); p.in(() => { p.rect(X - 4, 15 + b, 5, 1, l); if (dir === 'up') p.rect(X - 5, 27 + b, 10, 1, s); });
-    p.rect(X - 5, 12 + b, 1, 3, INK).rect(X, 11 + b, 1, 3, INK).rect(X + 4, 12 + b, 1, 3, INK);
-    if (dir === 'down') { for (const x of [11, 19]) { p.ell(x, 20 + b, 3.9, 3.9, INK).ell(x, 20 + b, 2.9, 2.9, '#e4f4f0'); p.rect(x - 1, 19 + b, 3, 1, INK).rect(x, 19 + b, 1, 3, INK); } p.rect(14, 22 + b, 3, 2, l).set(15, 24 + b, l).set(13, 23 + b, s).set(17, 23 + b, s); p.rect(10, 26 + b, 11, 3, '#40142a').rect(11, 26 + b, 9, 1, '#fff2cc').set(13, 27 + b, '#fff2cc').set(17, 27 + b, '#fff2cc').rect(12, 28 + b, 6, 1, '#a03c48').set(9, 25 + b, INK).set(21, 25 + b, INK); }
-    if (dir === 'left') { p.ell(10, 20 + b, 3.9, 3.9, INK).ell(10, 20 + b, 2.9, 2.9, '#e4f4f0').rect(8, 19 + b, 3, 1, INK).rect(9, 19 + b, 1, 3, INK).rect(14, 20 + b, 4, 1, INK); p.rect(4, 22 + b, 4, 2, l).set(4, 24 + b, l); p.rect(7, 26 + b, 7, 3, '#40142a').rect(7, 26 + b, 6, 1, '#fff2cc').set(14, 25 + b, INK); }
-    p.rect(X - 8, 29 + b, 16, 4, F).rect(X - 7, 28 + b, 2, 2, F).rect(X + 5, 28 + b, 2, 2, F); p.in(() => { p.rect(X - 8, 32 + b, 16, 1, f).rect(X - 4, 30 + b, 8, 1, '#f08048'); });
+  smerz(p, dir, L, R, b, st) { // round glasses, bat ears, toothy grin, orange scarf, flask-topped crooked staff
+    const S = '#98b64e', s = '#708c40', l = '#a8c458', E = '#c88478', F = '#d85c3c', f = '#a83c38', C = '#7a4e40', c = '#51322e', Y = '#ecb848', W = '#8a5e4a', G = '#68c4b4', lens = '#e4f4f0';
+    const staff = (x, k) => { p.n().line(x, 44, x + k * 3, 30, W, 2).line(x + k * 3, 30, x + k * 3, 24, W, 2).line(x + k * 3, 24, x + k * 5, 15, W, 2); const X = x + k * 5 + 1; p.n().rect(X - 2, 11, 4, 1, Y).rect(X - 3, 13, 5, 2, Y).rect(X - 1, 12, 3, 1, '#b88034'); p.n().ell(X, 7, 4.2, 3.6, G).rect(X - 1, 1, 3, 4, G).rect(X - 2, 0, 5, 1, G); p.n().ell(X, 7, 2.6, 2.2, '#ffd458').n(0).rect(X - 1, 6, 2, 2, '#a03430').set(X - 2, 4, '#dffaf4').rect(X + k * 3, 13, 1, 4, '#5c3e36').rect(X + k * 3 - 1, 17, 3, 2, '#f4ead2').rect(X + k * 3, 19, 1, 2, '#f4ead2'); };
+    const eye = (x, y) => { p.n(0).ell(x, y, 3.9, 3.9, INK).ell(x, y, 2.9, 2.9, lens).rect(x - 1, y - 1, 3, 1, INK).rect(x, y - 1, 1, 3, INK).set(x - 2, y + 1, '#b4d8d4').set(x - 1, y + 2, '#b4d8d4'); };
+    if (dir === 'left') {
+      staff(8, -1); const a = st ? 18 - st * 4 : 15, z = st ? 18 + st * 4 : 20; p.n().rect(a, 40, 3, 4, s).rect(a - 3, 43 - (st < 0 ? 1 : 0), 6, 2, s); p.n().rect(z, 40, 3, 4, S).rect(z - 3, 43 - (st > 0 ? 1 : 0), 6, 2, S);
+      p.n().ell(20, 35 + b, 7.5, 6.6, C).poly([12, 33 + b, 24, 31 + b, 26, 42, 13, 42], C); p.in(() => p.line(20, 33, 20, 42, c)); p.n().rect(12, 36 + b, 15, 2, c); p.n().ell(13.5, 37 + b, 1.7, 2, Y); // hunched back
+      p.n().poly([24, 29 + b, 30, 31 + b, 31, 36 + b, 27, 34 + b], f);
+      for (const [x, y] of [[13, 12], [18, 10], [23, 12]]) p.n(0).rect(x, y + b, 1, 4, INK);
+      p.n(0).ell(11, 19.5 + b, 1.9, 3.5, INK).ell(10.7, 19.5 + b, 1, 2.4, lens); // the far lens, just in view
+      p.n().ell(19, 20 + b, 7.6, 6.8, S).ell(17, 25 + b, 6.4, 4.6, S); p.in(() => p.ell(22, 26 + b, 3, 2, s));
+      eye(15, 20 + b); p.rect(19, 20 + b, 4, 1, INK); p.n().poly([12, 21 + b, 8, 22 + b, 5, 25 + b, 7, 27 + b, 10, 26 + b, 13, 25 + b], l); p.n(0).set(7, 26 + b, s);
+      p.n(0).poly([10, 27 + b, 18, 26 + b, 17, 29 + b, 12, 30 + b], '#40142a').line(11, 27 + b, 17, 26 + b, '#fff2cc').set(12, 28 + b, '#fff2cc').set(15, 28 + b, '#fff2cc').set(18, 25 + b, INK);
+      p.n().poly([21, 21 + b, 25, 17 + b, 35, 11 + b, 33, 20 + b, 27, 26 + b, 22, 26 + b], S); p.in(() => p.poly([24, 21 + b, 32, 14 + b, 30, 20 + b, 25, 24 + b], E));
+      p.n().rect(13, 30 + b, 14, 3, F).rect(12, 31 + b, 16, 2, F); p.in(() => p.rect(13, 32 + b, 14, 1, f)); p.n().limb([22, 33 + b, 16, 36 + b, 10, 33 + b], 2, f); p.n().ell(6.5, 31.5 + b, 2.5, 2.3, S); return;
+    }
+    [[10, L], [16, R]].forEach(([x, u]) => p.n().rect(x, 41, 3, 3 - u, s).rect(x - 1, 43 - u, 5, 2, S));
+    p.n().rect(8, 32 + b, 14, 9 - b, C); p.in(() => p.rect(8, 40, 14, 1, c).rect(8, 35 + b, 14, 1, c)); if (dir === 'down') p.n().ell(14, 35.5 + b, 2.6, 2.1, Y).n(0).rect(13, 35 + b, 2, 1, '#8a5a24');
+    if (dir === 'down') { p.n().rect(6, 32 + b, 3, 6, f); p.n().rect(6, 37 + b, 3, 2, S); staff(22, 1); p.n().rect(22, 31 + b, 4, 3, S); p.n().rect(25, 25 + b, 4, 4, S); } else staff(8, -1);
+    p.n().poly([9, 19 + b, -1, 15 + b, 2, 22 + b, 7, 26 + b, 10, 25 + b], S); if (dir === 'down') p.in(() => p.poly([7, 20 + b, 2, 17 + b, 4, 22 + b, 8, 24 + b], E)); p.n().poly([21, 19 + b, 29, 13 + b, 28, 20 + b, 23, 25 + b, 20, 25 + b], S); if (dir === 'down') p.in(() => p.poly([23, 20 + b, 27, 16 + b, 26, 20 + b, 23, 23 + b], E));
+    for (const [x, y] of [[10, 12], [15, 11], [19, 12]]) p.n(0).rect(x, y + b, 1, 4, INK); p.n().ell(15, 21 + b, 7.5, 7, S).rect(9, 21 + b, 12, 9, S); if (dir === 'up') p.in(() => p.rect(10, 26 + b, 10, 1, s).rect(12, 23 + b, 6, 1, s));
+    if (dir === 'down') { eye(11, 20 + b); eye(19, 20 + b); p.n().rect(14, 21 + b, 3, 3, l).set(15, 24 + b, l).set(13, 23 + b, s).set(17, 23 + b, s); p.n(0).rect(10, 26 + b, 11, 3, '#40142a').rect(11, 26 + b, 9, 1, '#fff2cc').set(13, 27 + b, '#fff2cc').set(17, 27 + b, '#fff2cc').rect(12, 28 + b, 6, 1, '#a03c48').set(9, 25 + b, INK).set(21, 25 + b, INK); }
+    p.n().rect(7, 29 + b, 16, 4, F).rect(8, 28 + b, 2, 2, F).rect(20, 28 + b, 2, 2, F); p.in(() => p.rect(7, 32 + b, 16, 1, f));
   },
 };
 function heroSheet(k) {
-  const f = (dir, s) => art(36, 46, p => HERO_ART[k](p, dir, s === 1 ? 2 : 0, s === 2 ? 2 : 0, s ? 1 : 0)), out = {}; for (const d of ['down', 'up', 'left']) out[d] = [f(d, 0), f(d, 1), f(d, 2)];
-  out.right = out.left.map(c => { const r = canvas(36, 46), x = r.getContext('2d'); x.translate(36, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return r; }); return out;
+  const f = (dir, s, flip) => { const p = new Relief(36, 46); HERO_ART[k](p, dir, s === 1 ? 2 : 0, s === 2 ? 2 : 0, s ? 1 : 0, s === 1 ? 1 : s === 2 ? -1 : 0); if (flip) p.mirror(); return p.light().done(); };
+  const row = (dir, flip) => [0, 1, 2].map(s => f(dir, s, flip)); return { down: row('down'), up: row('up'), left: row('left'), right: row('left', true) }; // turned before it is lit, so the light never swaps sides
 }
 const PLAYER = { skin: '#f3cfa4', hair: '#7a4a34', coat: '#bd4453', coatD: '#98343f', pants: '#4d5a7c', hat: '#3f8aa3', hatD: '#2f6b80', scarf: '#f6cf5b', pack: '#b07d52', feather: '#fff6df' };
 
