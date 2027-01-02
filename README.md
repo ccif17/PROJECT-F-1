@@ -48,7 +48,7 @@ Progress saves in the browser.
 
 - `js/data.js` types, moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
 - `js/life.js` the roaming world: wandering, herds, ambushes, pursuit, companions. `js/battle.js` turn-based bouts
-- `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries)
+- `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries). `js/turn.js` gives the flat sprites thickness so they turn smoothly
 - `js/art.js` people, particles and the flat 2D fallback. `js/stage.js` title and character-select scenes
 - `js/main.js` the player, rivals and Wardens, story, menus and game loop. `js/ui.js` input and dialogue. `js/audio.js` sound
 - `tools/props3d.py` the 3D prop catalogue; `tools/build_models.py` bakes it into `js/models.js` (`pip install bpy numpy pillow`)

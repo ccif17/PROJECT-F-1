@@ -186,7 +186,7 @@ function drawMotes(x, W, H, fx, t, dt, camx = 0, camy = 0) {
   }
 }
 const shadow = (x, cx, cy, r) => { x.fillStyle = 'rgba(42,26,46,.28)'; for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - (j / 3.6) ** 2)); x.fillRect(Math.round(cx) - w, Math.round(cy) + j, w * 2, 1); } };
-function drawCreature(x, sp, cx, by, flip, s = 1) { const im = SPR[sp], w = im.width * s, h = im.height * s; x.save(); x.translate(Math.round(cx), Math.round(by)); if (flip) x.scale(-1, 1); x.drawImage(im, -Math.round(w / 2), -h, w, h); x.restore(); }
+const drawCreature = (x, sp, cx, by, yaw, s = 1) => Turn.draw(x, SPR[sp], Math.round(cx), Math.round(by), s, yaw);
 
 function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is missing
   const camx = Math.round(clamp(pl.px + 12 - W / 2, 0, WW * T - W)), camy = Math.round(clamp(pl.py + 8 - H / 2, 0, WH * T - H));
@@ -203,7 +203,7 @@ function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is mi
   const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 12 - im.width / 2 - camx, Math.round(o.py) + 23 - im.height - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
   const gait = [0, 1, 0, 2];
   for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 7 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
-  for (const u of Life.units) if (!u.hidden) { const k = Life.card(u), X = k.x * T - camx, Z = k.z * T - camy; if (X > -80 && X < W + 80 && Z > -20 && Z < H + 90) list.push({ y: k.z * T, f: () => { if (!k.none) shadow(x, X, Z, k.r * T); drawCreature(x, u.m.sp, X, Z + 2 - k.lift * T, k.flip, k.s); } }); }
+  for (const u of Life.units) if (!u.hidden) { const k = Life.card(u), X = k.x * T - camx, Z = k.z * T - camy; if (X > -80 && X < W + 80 && Z > -20 && Z < H + 90) list.push({ y: k.z * T, f: () => { if (!k.none) shadow(x, X, Z, k.r * T); drawCreature(x, u.m.sp, X, Z + 2 - k.lift * T, k.yaw, k.s); } }); }
   list.push({ y: pl.py + 22.5, f: body(pl, 'player', pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0) });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   drawMotes(x, W, H, BIOMES[regionAt(pl.x, pl.y)].fx, t, dt, camx, camy);
@@ -240,8 +240,8 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   for (const o of outer) if (sees3(o.x, o.z)) R3.put(VARIANT[o.n]?.[0] || o.n, o.x, R3.PH, o.z, o.s, tintFor(o.x, o.z));
   for (const p of pickups) if (!save.got[p.key] && sees3(p.x, p.y)) R3.put('parcel', p.x + .5, Math.abs(Math.sin(t * 2 + p.x)) * .06, p.y + .5);
   const cards = [], beasts = []; for (const u of Life.units) if (!u.hidden && sees3(u.x, u.z, 3.5)) { beasts.push(u); cards.push(Life.card(u)); }
-  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
-  const hr = Life.hero; cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0 }));
+  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) { const { dir, yaw } = Turn.person(n, dt); cards.push(standing(FOLK[n.key][dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36, yaw })); }
+  const hr = Life.hero, me = Turn.person(pl, dt); cards.push(standing(FOLK.player[me.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, yaw: me.yaw, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0 }));
 
   R3.begin(Q, fog.c); R3.flush(t, fog, [ux, uz + .1, 1], { sails: -t * .7 }); R3.planes(t, fog);
   for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) {

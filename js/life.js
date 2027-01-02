@@ -34,7 +34,7 @@ const Life = {
   toward(u, x, z, speed, dt) {
     const dx = x - u.x, dz = z - u.z, d = Math.hypot(dx, dz); if (d < .08) { u.moving = false; return d; } const s = Math.min(speed, d / dt); let vx = dx / d * s, vz = dz / d * s;
     if (u.dodge > 0) { u.dodge -= dt; const k = u.side; [vx, vz] = [vx * .2 - vz * k, vz * .2 + vx * k]; }
-    if (!this.step(u, vx, vz, dt) && !(u.dodge > 0)) { u.dodge = .5; u.side = Math.random() < .5 ? 1 : -1; } u.moving = true; u.speed = s; if (Math.abs(vx) > .15) u.face = vx > 0; return d;
+    if (!this.step(u, vx, vz, dt) && !(u.dodge > 0)) { u.dodge = .5; u.side = Math.random() < .5 ? 1 : -1; } u.moving = true; u.speed = s; u.vz = vz / (s || 1); if (Math.abs(vx) > .15) u.face = vx > 0; return d;
   },
 
   // ---------- population ----------
@@ -113,7 +113,7 @@ const Life = {
     for (const u of [...this.units]) {
       if (u.team === 'wild' && dist(u, h) > 19) continue; u.ph += dt; for (const k of ['alert', 'pop']) u[k] = Math.max(0, u[k] - dt); u.moving = false;
       if (Math.abs(u.kx) + Math.abs(u.kz) > .2) { this.step(u, u.kx, u.kz, dt); u.kx *= 1 - 9 * dt; u.kz *= 1 - 9 * dt; }
-      if (u.team === 'wild') this.wild(u, dt, hush || Game.script > 0); else this.friend(u, dt, hush); if (u.moving) u.gait = (u.gait || 0) + dt * (2.5 + (u.speed || 1) * 1.6);
+      if (u.team === 'wild') this.wild(u, dt, hush || Game.script > 0); else this.friend(u, dt, hush); if (u.moving) u.gait = (u.gait || 0) + dt * (2.5 + (u.speed || 1) * 1.6); Turn.swing(u, dt);
     }
     const vis = this.units.filter(u => !u.hidden && dist(u, h) < 14); // nobody stands inside anybody
     for (let i = 0; i < vis.length; i++) { const a = vis[i]; for (let j = i + 1; j < vis.length; j++) { const b = vis[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, m = (a.r + b.r) * .9 - d; if (m > 0) { const k = Math.min(3, m * 7); this.step(a, -dx / d * k, -dz / d * k, dt); this.step(b, dx / d * k, dz / d * k, dt); } } const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz) || .01, m = a.r * .7 + .35 - d; if (m > 0 && a.state !== 'chase' && !a.guard) this.step(a, dx / d * 3, dz / d * 3, dt); }
@@ -143,7 +143,7 @@ const Life = {
   },
   card(u) {
     const fl = u.flying, wet = u.wet, hop = u.moving && !fl && !wet ? Math.abs(Math.sin(u.gait * 3.14)) * .07 : 0, p = u.pop > 0 ? Math.sin(u.pop / .45 * 3.14) : 0, grow = u.pop > 0 && u.team === 'mine' && u.fresh ? 1 - u.pop / .45 * .8 : 1;
-    return { im: this.frame(u), x: u.x, y: wet ? R3.WET - .16 - u.tall * .1 : 0, z: u.z + .12, s: u.size * grow, flip: u.face, lift: (fl ? .75 + Math.sin(u.ph * 3) * .14 : 0) + hop + p * .6 + (wet ? Math.sin(u.ph * 2) * .04 : 0), tilt: u.moving && !fl ? Math.sin(u.gait * 3.14) * .04 : fl ? Math.sin(u.ph * 3) * .05 : 0, sy: (1 + (u.moving ? 0 : Math.sin(u.ph * 2.6) * .018)) * (fl ? 1 + Math.sin(u.ph * 11) * .06 : 1), r: u.r * 1.05, none: wet, u };
+    return { im: this.frame(u), x: u.x, y: wet ? R3.WET - .16 - u.tall * .1 : 0, z: u.z + .12, s: u.size * grow, yaw: Turn.yaw(u.m.sp, u.heading ?? (u.face ? Math.PI : 0)), lift: Math.min(.14, Math.abs(u.spin || 0) * .016) + (fl ? .75 + Math.sin(u.ph * 3) * .14 : 0) + hop + p * .6 + (wet ? Math.sin(u.ph * 2) * .04 : 0), tilt: u.moving && !fl ? Math.sin(u.gait * 3.14) * .04 : fl ? Math.sin(u.ph * 3) * .05 : 0, sy: (1 + (u.moving ? 0 : Math.sin(u.ph * 2.6) * .018)) * (fl ? 1 + Math.sin(u.ph * 11) * .06 : 1), r: u.r * 1.05, none: wet, u };
   },
 };
 

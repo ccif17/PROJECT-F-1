@@ -170,6 +170,7 @@ const WAYS = {
   verdrake: ['legendary', 1.3, 'land', 'wild', 'caldera'],
 };
 for (const k in WAYS) { const [rar, sz, hab, mood, roam, home = HOME[k]] = WAYS[k]; Object.assign(DEX[k], { rar, sz, hab, mood, home, roam: roam.split(' ') }); }
+DEX.baristowl.right = DEX.posybelle.right = 1; // drawn looking right; everyone else looks left or straight ahead
 DEX.shagroot.girth = .68; // its floating lights are wider than it is
 Object.assign(DEX.ponderowl, { girth: .78, feet: [23, 64] }); // its tail sticks out to one side; only the columns between its wings step when it walks
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order

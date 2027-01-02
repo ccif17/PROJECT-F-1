@@ -14,7 +14,7 @@ Bout.draw = (x, W, H, t, dt) => {
     if (s.blink && (t * 20 | 0) % 2) continue;
     if (s.vis === 1) shadow(x, X, cy, SPR[s.m.sp].width * (D.girth || 1) * .35 * Math.min(2, 118 / SPR[s.m.sp].height));
     x.save(); if (s.vis < 1) { x.translate(X, Y - 40); x.scale(s.vis, s.vis); x.translate(-X, -(Y - 40)); } if (s.sink) { x.beginPath(); x.rect(0, 0, W, cy + 4); x.clip(); }
-    const squash = !(D.fly || D.swim) && bob ? 2 : 0, im = SPR[s.m.sp]; x.translate(Math.round(X), Math.round(Y + s.sink)); if (!f) x.scale(-1, 1); const K = Math.min(2, 118 / im.height) * (D.sz * im.height < 30 ? .85 : 1); x.drawImage(im, -im.width * K / 2, -im.height * K + squash, im.width * K, im.height * K - squash); x.restore();
+    const squash = !(D.fly || D.swim) && bob ? 2 : 0, im = SPR[s.m.sp]; x.translate(Math.round(X), Math.round(Y + s.sink)); const K = Math.min(2, 118 / im.height) * (D.sz * im.height < 30 ? .85 : 1), look = .22 + Math.sin(t * 1.1 + (f ? 2 : 0)) * .12 + s.dx / 260 * Math.PI * (f ? 1 : -1); Turn.draw(x, im, 0, 0, K, Turn.yaw(s.m.sp, f ? look : Math.PI - look), K - squash / im.height); x.restore(); // turns to face you as it arrives
   }
   for (const p of Bout.parts) { p.t += dt; if (p.t < 0) continue; const q = Math.min(1, p.t / p.d); mote(x, p.k, p.x + (p.X - p.x) * q, p.y + (p.Y - p.y) * q - Math.sin(q * Math.PI) * p.arc, t + p.x, 2); } Bout.parts = Bout.parts.filter(p => p.t < p.d);
   if (Bout.bell) { const b = Bout.bell, r = (c, a, d, w, h) => { x.fillStyle = c; x.fillRect(Math.round(b.x + Math.sin(b.a || 0) * 4) + a, Math.round(b.y) + d, w, h); }; r(INK, -9, -12, 18, 22); r('#e0b04e', -7, -8, 14, 14); r('#fbe8a0', -7, -8, 4, 12); r('#e0b04e', -9, 4, 18, 4); r(INK, -2, 8, 4, 4); r('#bd4453', -3, -14, 6, 4); }
