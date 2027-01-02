@@ -54,6 +54,8 @@ Progress saves in the browser.
 
 ## Code
 
+- The map (`WORLD`, `CLIMB` in `js/data.js`; river, bridges, coast and climb in `js/world.js`) follows the hand-drawn plan: sprites north-west, dwarves
+  north-east, dark elves south-west, goblins south-east, the mountain in the middle. Its summit holds the final bout; Ondine stands in until the boss is designed.
 - `js/data.js` moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
 - `js/life.js` the roaming world: wandering, herds, ambushes, pursuit, companions. `js/battle.js` turn-based bouts
 - `js/staff.js` the staff: difficulty, odds, mana, skills and the Star Path (costs, links, ancestors, shapes, drawing)

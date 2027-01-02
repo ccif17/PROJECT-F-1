@@ -117,11 +117,18 @@ const BIOMES = {
   coffee: { n: 'Steamcup Terrace', sp: 'baristowl', g: ['#cca078', '#b88a68', '#e0b890'], p: ['#f8e8cc', '#e0cca8'], l: ['#5c3424', '#885238', '#f0cca0'], t: ['#2c7050', '#509c58', '#90cc68', ['#b5443f']], rk: ['#a87250', '#5c3830'], sky: ['#f0b88c', '#fdf0d4'], fx: 'steam', walls: ['coffeetree', 'sacks'], props: ['sacks', 'cafetable', 'coffeetree'], mark: 'teapot', song: [5, 78, 'dor'],
     w: 'Perpetua', wl: 'Sit, sit. No? Standing, then. I take my coffee black and my bouts to go.', wd: 'Strong finish. The Roast Sigil, and the next cup is on me.', sig: 'Roast Sigil', f: 'I ordered a small one. The owl looked disappointed, so now I have a large one.' },
 };
+Object.assign(BIOMES, { // the mountain. l: a sea of clouds
+  steps: { n: 'The Long Climb', g: ['#a8b088', '#8c9478', '#c4c8a0'], p: ['#ecd8ac', '#c8ac80'], l: ['#a8c4e4', '#d0e4f8', '#ffffff'], t: ['#4c7858', '#74a068', '#a8c880', ['#ffffff', '#f6cf5b']], rk: ['#b4a49c', '#6c6068'], sky: ['#78b4e8', '#e4f0fc'], fx: 'leaf', walls: ['peak', 'snowpine'], props: ['snowpine', 'moonrock', 'snowpine'], song: [2, 92, 'dor'] },
+  cloudbreak: { n: 'Cloudbreak', g: ['#b0b4c4', '#969cb0', '#ccd0dc'], p: ['#e4dce0', '#bcb0b8'], l: ['#a8c4e4', '#d0e4f8', '#ffffff'], t: ['#5c7c90', '#88a8b4', '#bcd4d8', ['#ffffff']], rk: ['#a4a8bc', '#5c6078'], sky: ['#5c98d8', '#dcecfc'], fx: 'snow', walls: ['peak', 'snowpine'], props: ['snowpine', 'moonrock', 'crystal'], song: [4, 84, 'min'] },
+  summit: { n: 'The Summit', g: ['#f0f4fc', '#d4deee', '#ffffff'], p: ['#ccc4d4', '#a8a0b4'], l: ['#98a8d8', '#c8d4f4', '#ffffff'], t: ['#6c88a8', '#a0b8d0', '#e0ecf8', ['#ffffff', '#b8d4ff']], rk: ['#9ca4c0', '#545874'], sky: ['#3c5ca8', '#d4dcf8'], fx: 'snow', walls: ['peak', 'peak'], props: ['moonrock', 'crystal'], song: [9, 76, 'phr'] },
+});
 const WORLD = [
-  ['observatory', 'wyrmridge', 'archive', 'castle', 'rustworks'],
-  ['jungle', 'meadow', 'hub', 'coffee', 'caldera'],
-  ['woods', 'springs', 'wharf', 'reef', 'bazaar'],
+  ['woods', 'meadow', 'castle', 'wyrmridge', 'bazaar'],
+  ['jungle', 'archive', 'hub', 'springs', 'coffee'],
+  ['observatory', 'caldera', 'wharf', 'reef', 'rustworks'],
 ];
+const CLIMB = ['summit', 'cloudbreak', 'steps']; // inside the mountain at the centre: one tall area, listed from the top down
+const LANDS = [...WORLD.flat(), ...CLIMB];
 const HOME = Object.fromEntries(Object.entries(BIOMES).filter(([, b]) => b.sp).map(([k, b]) => [b.sp, k]));
 
 // ---------- Rarity: how many there are, how far they roam, how hard they are to win over ----------
@@ -154,18 +161,19 @@ for (const k in WAYS) { const [rar, sz, hab, mood, roam] = WAYS[k]; Object.assig
 DEX.shagroot.girth = .68; // its floating lights are wider than it is
 const RAR = k => RARITY[DEX[k].rar], ALL = Object.keys(RARITY).flatMap(r => ORDER.filter(k => DEX[k].rar === r)); // field guide order
 const FAUNA = Object.fromEntries(WORLD.flat().map(b => [b, ALL.filter(k => DEX[k].home === b || DEX[k].roam.includes(b))]));
+for (const id of CLIMB) FAUNA[id] = ALL.filter(k => ['tomewing', 'grumbeard', 'clawnival', 'posybelle', 'umbrasol', 'regalion', 'verdrake'].includes(k)); // only the scarcer ones live up there
 /** Draw a species from a land's visitors, the rarer the less often. */
 const visitor = (id, pool = FAUNA[id].filter(k => DEX[k].home !== id)) => { const w = k => RAR(k).w * (lit('keen') && RAR(k).worth > 1.5 ? 2.2 : 1); let r = Math.random() * pool.reduce((a, k) => a + w(k), 0); return pool.find(k => (r -= w(k)) < 0) || pool[0]; };
 
 // ---------- Playable characters: one for each corner of the map ----------
 const HEROES = { // walking sprites: heroSheet() in art.js   p: passive [name, what it does]
-  frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'south-west', d: 'Wanderer and lute player from the mushroom village.',
+  frodo: { n: 'Frodo', role: 'Sprite', home: 'woods', at: 'north-west', d: 'Wanderer and lute player from the mushroom village.',
     p: ['Hearty Tune', 'The first creature in your team has 20 extra health.'] },
-  laszlo: { n: 'Laszlo', role: 'Dwarf merchant', home: 'bazaar', at: 'south-east', d: 'Has one of everything, and a price for each.',
+  laszlo: { n: 'Laszlo', role: 'Dwarf merchant', home: 'bazaar', at: 'north-east', d: 'Has one of everything, and a price for each.',
     p: ['Haggler', 'Everything at the market costs 20% less.'] },
-  taimal: { n: 'Taimal', role: 'Dark elf', home: 'observatory', at: 'north-west', d: 'Says little. The staff does the watching.',
+  taimal: { n: 'Taimal', role: 'Dark elf', home: 'observatory', at: 'south-west', d: 'Says little. The staff does the watching.',
     p: ['Shadow Step', 'Running from a wild creature always works.'] },
-  smerz: { n: 'Smerz', role: 'Old goblin', home: 'rustworks', at: 'north-east', d: 'Master distiller. The laugh arrives before the goblin does.',
+  smerz: { n: 'Smerz', role: 'Old goblin', home: 'rustworks', at: 'south-east', d: 'Master distiller. The laugh arrives before the goblin does.',
     p: ['Lucky Find', 'Rewards are luckier: double buttons, bonus items, fuller parcels.'] },
 };
 

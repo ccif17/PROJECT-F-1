@@ -17,8 +17,8 @@ const R3 = (() => {
     `precision highp float; uniform sampler2D uTex, uMask, uNoise; uniform int uMode; uniform vec4 uCol; uniform vec3 uA, uB, uC; uniform float uT; uniform vec2 uWet; varying vec2 vUv; varying vec3 vW; varying float vD; ${FOG}
     void main() { vec3 c; float al = 1.; vec2 uv = vUv;
       if (uMode == 4) { vec2 d = vUv * 2. - 1.; float r = dot(d, d); if (r > 1.) discard; gl_FragColor = vec4(uCol.rgb, uCol.a * (r > .78 ? .55 : 1.)); return; }
-      if (uMode == 3) { uv = vec2(vUv.x, min(vUv.y * uWet.x, .999)); float L = texture2D(uMask, uv).b; vec2 w = floor(vW.xz * 24.) / 24.; float n = texture2D(uNoise, w * vec2(.11, .17) + vec2(uT * .012, uT * .02)).r + texture2D(uNoise, w * vec2(.19, .12) - vec2(uT * .016, uT * .009)).r;
-        c = n > 1.16 ? mix(uB, uC, .35) : n < .86 ? uA : uB; float ring = abs(n - 1.02); if (ring < .012) c = mix(uB, uC, .8); if (L < .69 + .05 * sin(uT * 1.4 + n * 7.) && L > .01) c = mix(uB, uC, L < .62 ? 1. : .6); gl_FragColor = vec4(fogged(c, vD), 1.); return; }
+      if (uMode == 3) { uv = vec2(vUv.x, min(vUv.y * uWet.x, .999)); vec4 k4 = texture2D(uMask, uv); float L = k4.b; vec3 A = mix(vec3(.16, .44, .68), uA, k4.a), B = mix(vec3(.27, .63, .85), uB, k4.a), C = mix(vec3(.94, 1., 1.), uC, k4.a); vec2 w = floor(vW.xz * 24.) / 24.; float n = texture2D(uNoise, w * vec2(.11, .17) + vec2(uT * .012, uT * .02)).r + texture2D(uNoise, w * vec2(.19, .12) - vec2(uT * .016, uT * .009)).r;
+        c = n > 1.16 ? mix(B, C, .35) : n < .86 ? A : B; float ring = abs(n - 1.02); if (ring < .012) c = mix(B, C, .8); if (L < .69 + .05 * sin(uT * 1.4 + n * 7.) && L > .01) c = mix(B, C, L < .62 ? 1. : .6); gl_FragColor = vec4(fogged(c, vD), 1.); return; }
       if (uMode == 5) { gl_FragColor = vec4(fogged(uCol.rgb, vD), 1.); return; }
       vec4 m = texture2D(uMask, uv); if (uMode == 0 || uMode == 1) { if (m.r < .5) discard; } else if (m.g < .5) discard;
       if (uMode == 1 || uMode == 2) { float n = texture2D(uNoise, vW.xz * .7 + vec2(uY2(vW.y), 0.)).r; c = mix(uB, uA, clamp(uCol.a + (n - .5) * .7, 0., 1.)); } else c = texture2D(uTex, uv).rgb;

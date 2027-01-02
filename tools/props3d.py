@@ -510,3 +510,66 @@ def _(m, v):
     for i in range(9): a = i * TAU / 9; m.blob(math.sin(a) * .5, .07, math.cos(a) * .5, .15, .12, .13, 'stone', '#a8a0a8', '#6c6674', sub=1)
     for i in range(6): a = i * TAU / 6 + .3; m.tube([(math.sin(a) * .42, .05, math.cos(a) * .42), (math.sin(a) * .03, .5, math.cos(a) * .03)], [.075, .05], 'bark', '#8c5c44', '#ff7a30', seg=6, glow=.35)
     m.blob(0, .08, 0, .3, .1, .3, 'lava', '#ffb040', '#e05020', sub=2, glow=.9)
+
+# ------------------------------------------------------------------ the island: central mountain, waterfall cliff, bridges
+def strip(m, pts, w, drop, t, c, cb):
+    """A ledge path: walkable top, rock wall on the outer side. pts: (x, y, z, outward x, outward z)."""
+    for a, b in zip(pts, pts[1:]):
+        P = []
+        for x, y, z, ox, oz in (a, b): P += [(x - ox * w * .6, y, z - oz * w * .6), (x + ox * w * .5, y, z + oz * w * .5), (x + ox * w * .62, y - drop, z + oz * w * .62), (x - ox * w * .6, y - drop, z - oz * w * .6)]
+        m.hull(P, t, c, cb, bevel=0)
+@model('mount')
+def _(m, v):  # 16 wide, 8 deep, door at the front; a path winds up it to three snowy peaks
+    HT = 9.2; RX, RZ = 7.9, 4.0
+    def R(h): return max(.05, 1 - h / HT) ** .82
+    def lump(a, h): return 1 + .07 * math.sin(a * 5 + h * 1.1) + .05 * abs(math.sin(a * 8 - h * .7)) - .02
+    bands = ((0, 1.7, '#b4e48c', '#7cb878', 'leaf'), (1.5, 3.8, '#e8cca8', '#b89c8c', 'stone'), (3.6, 5.7, '#ccd0e4', '#a4a8c4', 'stone'), (5.5, 9.1, '#ffffff', '#dce8f8', 'snow'))
+    for h0, h1, c, cb, t in bands:
+        n = 6; prof = [(1, h1 - (h1 - h0) * i / n) for i in range(n + 1)]; bm = bmesh.new(); seg = 44; rows = []
+        for _, h in prof:
+            row = []
+            for i in range(seg):
+                a = TAU * i / seg; q = R(h) * lump(a, h) * (1 + m.r.uniform(-.04, .04)); row.append(bm.verts.new((math.sin(a) * RX * q, h + m.r.uniform(-.1, .1), math.cos(a) * RZ * q)))
+            rows.append(row)
+        for p, q in zip(rows, rows[1:]):
+            for i in range(seg): j = (i + 1) % seg; bm.faces.new((p[i], q[i], q[j])); bm.faces.new((p[i], q[j], p[j]))
+        bm.faces.new(rows[0]); m.add(bm, t, c, cb)
+    pts = []; N = 132; turns = 3.25
+    for i in range(N + 1):
+        f = i / N; h = .15 + f * 7.5; a = .55 + f * turns * TAU; q = R(h) * 1.03; x, z = math.sin(a) * RX * q, math.cos(a) * RZ * q; l = math.hypot(math.sin(a) / RX, math.cos(a) / RZ); pts.append((x, h, z, math.sin(a) / RX / l, math.cos(a) / RZ / l))
+    strip(m, pts[:60], .78, .42, 'stone', '#f0d8a8', '#a08468'); strip(m, pts[59:], .6, .36, 'stone', '#e8e4ec', '#8c90a8')
+    for x, z, h, r in ((0, 0, 10.0, 1.15), (-1.9, .15, 7.9, .95), (1.8, .1, 8.3, .9)):  # three peaks
+        m.hull([(x + math.sin(i * TAU / 7) * r, h - 2.9, z + math.cos(i * TAU / 7) * r * .8) for i in range(7)] + [(x, h, z), (x + r * .3, h - .9, z + .1)], 'stone', '#ccd0e4', '#a0a6c0'); m.hull([(x + math.sin(i * TAU / 6) * r * .62, h - 1.25 - (i % 2) * .4, z + math.cos(i * TAU / 6) * r * .46) for i in range(6)] + [(x, h + .08, z)], 'snow', '#ffffff', '#d8e6f6')
+    for k in range(26):  # pines and rocks between the turns of the path
+        a = m.r.uniform(-1.9, 1.9); h = m.r.choice((.7, .9, 1.9, 2.9, 3.3, 4.6)) + m.r.uniform(-.15, .15); q = R(h) * 1.0; x, z = math.sin(a) * RX * q, math.cos(a) * RZ * q
+        if abs(x) < 1.7 and h < 2.4: continue
+        if k % 3:  # small pines, kept simple because they are tiny
+            s = m.r.uniform(.34, .52); q = m.at(x, h - .1, z, s); hi, lo = ('#7cd870', '#2c8c68') if h < 2.5 else ('#a8dcd0', '#4c9490')
+            for r, y in ((.8, .3), (.62, .95), (.42, 1.6)): q.lathe([(.02, y + .95), (r, y)], 'needle', hi, lo, seg=7, jitter=.05)
+        else: m.blob(x, h, z, .34, .26, .3, 'rock', '#b8b0ac', '#7c7478', sub=1, flat=True, jitter=.15)
+    # the gate: a stone arch round a dark door, a light inside
+    m.box(0, 0, 3.75, 3.3, 2.5, .9, 'brick', '#c8bcb4', '#8c8084', bevel=.08); m.box(0, 2.45, 3.8, 3.8, .36, 1.2, 'stone', '#e4dcd0', '#a09498', bevel=.08)
+    for s in (-1, 1): m.box(s * 1.35, 0, 4.15, .5, 2.5, .5, 'marble', '#efe6d8', '#a89ca0', bevel=.06); m.lathe([(.03, .5), (.15, .3), (.12, .1), (.2, 0)], 'plain', '#ffe27a', '#f0a03e', seg=6, x=s * 1.35, y=2.82, z=4.1, glow=.9)
+    m.box(0, 0, 4.18, 1.75, 2.0, .1, 'plain', '#38285c', '#1c1230', bevel=0); m.box(0, .02, 4.22, .08, 1.95, .06, 'plain', '#ffe27a', glow=.9, bevel=0)
+    for i in range(7): a = math.pi * (i + .5) / 7; m.blob(math.cos(a) * 1.0, 1.15 + math.sin(a) * .92, 4.26, .09, .09, .05, 'plain', '#8fe0ff', sub=1, jitter=0, glow=.8)
+@model('falls')
+def _(m, v):  # the cliff the river falls from: 8 wide, 4 deep, the water itself is drawn by the game
+    H = 4.4
+    for x, y, w, d in ((-2.9, 1.5, 2.9, 3.9), (2.95, 1.9, 2.9, 3.9), (-3.3, 2.9, 2.1, 3.6), (3.2, 3.2, 2.2, 3.6)): m.box(x, y, -.15, w, .22, d, 'snow', '#ffffff', '#d4e0f0', bevel=.09)  # snowy ledges
+    for x, w, h, d in ((-2.9, 2.5, H, 3.4), (2.9, 2.5, H + .3, 3.4), (0, 3.6, H - .55, 2.5)):
+        z = -(3.6 - d) / 2; m.hull([(x + sx * w / 2 * k, y, z + sz * d / 2 * k) for sx in (-1, 1) for sz in (-1, 1) for y, k in ((0, 1.08), (h * .55, 1), (h, .9))], 'stone', '#ccd4e8', '#8c94b0', bevel=.1)
+    for x, z, r, h in ((-3.5, -.3, 1.0, 6.3), (-1.9, -.9, .8, 5.5), (3.4, -.3, 1.05, 6.8), (2.0, -1.0, .8, 5.7), (0, -1.4, 1.1, 5.9)):
+        m.hull([(x + math.sin(i * TAU / 7) * r, 2.6, z + math.cos(i * TAU / 7) * r * .8) for i in range(7)] + [(x, h, z), (x + r * .3, h - .7, z + .1)], 'rock', '#b4bccc', '#747a92'); m.hull([(x + math.sin(i * TAU / 6) * r * .5, h - 1.15 - (i % 2) * .35, z + math.cos(i * TAU / 6) * r * .44) for i in range(6)] + [(x, h + .07, z)], 'snow', '#ffffff', '#d8e6f6')
+    for x in (-2.9, 2.9): m.blob(x, H + .05, .35, 1.1, .22, 1.0, 'snow', '#ffffff', '#d4e4f4', sub=2)
+    for x, z, r in ((-1.9, 1.5, .42), (1.95, 1.5, .46), (-1.3, 1.85, .26), (1.35, 1.9, .24), (-3.6, 1.7, .4), (3.7, 1.6, .38)): m.blob(x, .12, z, r, r * .75, r * .8, 'rock', '#a8b0c0', '#6a7086', sub=1, flat=True, jitter=.14)
+def bridge(m, L=5.2, W=2.3, A=.34):
+    n = 13; Y = lambda x: A * (1 - (2 * x / L) ** 2)
+    for i in range(n): x = (i + .5) / n * L - L / 2; a = math.atan(-8 * A * x / L / L); m.at(x, Y(x) - .1, 0, 1, 0, a).box(0, 0, 0, L / n * .94, .11, W, 'plank', ('#d8a468', '#c8925a', '#e0b078')[i % 3], '#8a5c40', bevel=.02)
+    for s in (-1, 1):
+        z = s * (W / 2 - .04); m.tube([(x, Y(x) - .16, z) for x in [(-.5 + k / 8) * L for k in range(9)]], .1, 'bark', '#a87048', '#6c4634'); m.tube([(x, Y(x) + .5, z) for x in [(-.5 + k / 8) * L for k in range(9)]], .065, 'bark', '#e0b47c', '#9a6c48')
+        for k in range(7): x = (-.5 + k / 6) * L * .97; m.box(x, Y(x) - .15, z, .11, .72, .11, 'bark', '#b87c50', '#7c5038', bevel=.02)
+        for e in (-1, 1): m.box(e * L / 2, -.3, z, .36, .98, .36, 'stone', '#dcd4cc', '#8c868c', bevel=.05); m.blob(e * L / 2, .8, z, .13, .15, .13, 'plain', '#ffe08a', '#f0a03e', sub=1, jitter=0, glow=.9)
+@model('bridge')
+def _(m, v): bridge(m)
+@model('bridge2')
+def _(m, v): bridge(m.at(0, 0, 0, 1, math.pi / 2))

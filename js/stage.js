@@ -30,7 +30,7 @@ function stage(id) {
   for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) im.data.set([...turf(id, X + 900, y + 400), 255], (y * w + X) * 4); x.putImageData(im, 0, 0);
   x.globalCompositeOperation = 'multiply'; x.fillStyle = '#8fa4c8'; const add = (n, X, d, s = 1, big) => { items.push({ n, x: X, d, s }); const q = (big ? 48 : 20) * s; x.beginPath(); x.ellipse((X + 20) * T + q * .3, h - d * T + 2, q * 1.15, q * .6, 0, 0, 7); x.fill(); };
   if (id === 'select') { add('bonfire', 0, 6.4, 1.15); for (const [n, X, d, s] of [['column', -3.3, 8.2, 1], ['column', 3.5, 8.6, 1.15], ['moonrock', -2.2, 9.5, 1], ['moonrock', 4.6, 7.2, .8], ['stone0', -4.7, 7.4, 1.3]]) add(n, X, d, s); }
-  else if (B.mark) add('m_' + B.mark, -2.4, 15, 1.15, 1); else { add('lab', -3, 14.5, 1, 1); add('shop', 3.4, 15, 1, 1); }
+  else if (B.mark) add('m_' + B.mark, -2.4, 15, 1.15, 1); else if (CLIMB.includes(id)) for (const [X, d, s] of [[-5, 15, 1.9], [-1.6, 16, 2.3], [2.4, 15.4, 1.8], [5.4, 15, 2.1]]) add('peak', X, d, s); else { add('lab', -3, 14.5, 1, 1); add('shop', 3.4, 15, 1, 1); }
   for (const [d, step] of [[13.2, 1.5], [17.5, 1.3], [20.5, 1.2]]) for (let X = -14; X < 15; X += step * (.8 + r() * .5)) { if (id !== 'select' && d < 17 && X > -5.3 && X < (B.mark ? .5 : 6)) continue; const w = B.walls[r() < .68 ? 0 : 1]; add(w, X, d + r() * .8, 1.05 + r() * .3); }
   for (let i = 0; i < 9 && id !== 'select'; i++) add(pickOf2(B.props, r), (r() < .5 ? -1 : 1) * (3.6 + r() * 4), 8.5 + r() * 3.5, .85);
   const grass = []; for (let i = 0; i < 9 && id !== 'select'; i++) { const X = -8 + r() * 16, d = 8.4 + r() * 3; for (let k = 0; k < 3; k++) grass.push([X + k, d]); }
