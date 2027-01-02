@@ -2,12 +2,12 @@
 // The staff: one per character, never used up. It runs on mana, invites wild
 // creatures in bouts, and grows along the Star Path, a constellation of ancestors and past adventurers.
 // Each character's own staff: n name, c colour of its light, d what it does, add % to every invitation while `at(land)` holds.
-// flat: the starting odds for every creature, whatever its difficulty or health; only stars add to them.
+// flat: the odds for every creature, always. Nothing changes them, so stars that would (ODDS) give mana instead.
 const STAFF = {
   frodo: { n: 'Forest Acorn Staff', c: '#ffd070', add: 15, at: w => w === 'woods', d: 'Creatures in the forest of Toadstool Underwood are 15% easier to invite.' },
   laszlo: { n: 'Hornclaw Staff', c: '#ffc850', add: 15, at: () => Game.save.money > 100, d: 'While you carry more than 100 buttons, creatures are 15% easier to invite.' },
   taimal: { n: 'Dark Staff', c: '#c890ff', add: 15, at: w => !!(BIOMES[w].night || BIOMES[w].dark), d: 'Creatures are 15% easier to invite wherever it is dark: Evernight Forest and Eclipse Caldera.' },
-  smerz: { n: 'Flaskcrook Staff', c: '#7fe0d0', flat: 50, d: 'Every creature starts at 50%, whatever its difficulty or health. Stars add to that.' },
+  smerz: { n: 'Flaskcrook Staff', c: '#7fe0d0', flat: 50, d: 'Every invitation works 50% of the time. Always, on every creature.' },
 };
 const myStaff = () => STAFF[Game.save.hero] || { n: 'Wayfarer Staff', c: '#f6cf5b', add: 0, at: () => false, d: '' };
 // id: [cost, what it is called, what it does, kind]   kinds: bond (stronger invitations), skill (used in bouts), world (used while roaming), gift (always on)
@@ -57,19 +57,22 @@ const difficulty = m => Math.min(95, DIFF[m.sp] + Math.min(10, Math.floor(m.lv /
 const diffChip = d => `<span class="chip" style="--c:${d < 25 ? '#4f7f3c' : d < 45 ? '#8a7420' : d < 65 ? '#b8622a' : d < 80 ? '#b03d4b' : '#73599b'}">${d}% ${d < 25 ? 'Easy' : d < 45 ? 'Fair' : d < 65 ? 'Hard' : d < 80 ? 'Fierce' : 'Mythic'}</span>`;
 
 // ---------- Mana: spent by the staff, returned by walking, lanterns and Star Phials ----------
-const maxMana = () => 6 + (lit('deep') ? 4 : 0), fillMana = () => { if (staff()) staff().mana = maxMana(); };
+const ODDS = new Set(['b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'kin', 'soft', 'page', 'snare', 'hush', 'grand']);
+/** What a star does for this character: [cost, name, desc, kind]. */
+const star = id => { const s = STARS[id]; if (!myStaff().flat) return s; return id === 'b1' ? [s[0], s[1], 'Your staff invites creatures. Half of them say yes.', s[3]] : id === 'crown' ? [s[0], s[1], 'Inviting costs no mana, ever. Ask until they say yes.', s[3]] : ODDS.has(id) ? [s[0], s[1], 'Your staff holds 1 more mana.', s[3] === 'skill' ? 'gift' : s[3]] : s; };
+const maxMana = () => 6 + (lit('deep') ? 4 : 0) + (myStaff().flat ? [...ODDS].filter(lit).length : 0), fillMana = () => { if (staff()) staff().mana = maxMana(); };
 function walkMana(d) { const f = staff(), m = maxMana(); if (f.mana < m) f.mana = Math.min(m, f.mana + d * (lit('trickle') ? 2 : 1) / 28); }
 const pips = (n, m) => `<span class="mana" role="img" aria-label="Mana ${n} of ${m}">${Array.from({ length: m }, (_, i) => `<i${i < n ? ' class="f"' : ''}></i>`).join('')}</span>`;
 
 /** The odds of an invitation, and every number that goes into them. */
 function odds(m, { hush = 0, grand = false } = {}) {
-  if (lit('crown')) return { c: 100, parts: [['The Last Star', 0]] }; const frac = m.hp / maxHp(m), base = difficulty(m), parts = [], p = (n, v) => { if (Math.round(v)) parts.push([n, Math.round(v)]); };
-  const flat = myStaff().flat; if (flat) p(myStaff().n, flat - 100); else p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); if (!flat) p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 9); if (Bout.where && myStaff().at?.(Bout.where)) p(myStaff().n, myStaff().add); if (m.st) p(ST[m.st], (flat ? 0 : 10) + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
+  if (myStaff().flat) return { c: myStaff().flat, parts: [] }; if (lit('crown')) return { c: 100, parts: [['The Last Star', 0]] }; const frac = m.hp / maxHp(m), base = difficulty(m), parts = [], p = (n, v) => { if (Math.round(v)) parts.push([n, Math.round(v)]); };
+  p('Difficulty', -base); if (lit('kin') && RAR(m.sp).worth > 1.5) p('Kin to the Rare', base / 3); p('Still strong', -35 * frac); p('Bonds', (bonds() - 1) * 9); if (Bout.where && myStaff().at?.(Bout.where)) p(myStaff().n, myStaff().add); if (m.st) p(ST[m.st], 10 + (lit('snare') ? 10 : 0)); p('Hush', hush * 10); if (frac < .5 && lit('soft')) p('Soft Words', 10); if (!Game.save.caught[m.sp] && lit('page')) p('Blank Page', 10); if (grand) p('Grand Invitation', 18);
   return { c: clamp(100 + parts.reduce((a, q) => a + q[1], 0), 3, 97), parts };
 }
-const oddsNote = o => lit('crown') ? 'The Last Star is lit. Nothing can refuse.' : `<span class="odds">${[['Start', 100], ...o.parts].map(([n, v], i) => `<span>${n} <b class="${v < 0 ? 'm' : 'p'}">${i && v > 0 ? '+' : ''}${v}</b></span>`).join('')}</span>`;
+const oddsNote = o => myStaff().flat ? myStaff().d : lit('crown') ? 'The Last Star is lit. Nothing can refuse.' : `<span class="odds">${[['Start', 100], ...o.parts].map(([n, v], i) => `<span>${n} <b class="${v < 0 ? 'm' : 'p'}">${i && v > 0 ? '+' : ''}${v}</b></span>`).join('')}</span>`;
 const canLight = id => !lit(id) && LINKS.some(([a, b]) => (a === id && lit(b)) || (b === id && lit(a)));
-function lightStar(id) { const f = staff(), cost = STARS[id][0]; if (!canLight(id) || f.pts < cost) return false; reorder(() => { f.pts -= cost; f.nodes[id] = 1; if (id === 'deep') f.mana += 4; }); return true; }
+function lightStar(id) { const f = staff(), cost = STARS[id][0]; if (!canLight(id) || f.pts < cost) return false; reorder(() => { f.pts -= cost; f.nodes[id] = 1; if (id === 'deep') f.mana += 4; else if (myStaff().flat && ODDS.has(id)) f.mana++; }); return true; }
 
 // ---------- Skills used while roaming ----------
 const cool = { veil: 0, beacon: 0 }; // seconds left
@@ -118,7 +121,7 @@ function drawSky(x, W, H, t, dt) {
   if (!far) for (const id of ELDERS) { const [X, Y] = at2(id), s = id === 'crown' ? 2 : 1, im = ghost(id), on = lit(id); if (X < -60 || X > W + 60) continue; x.globalAlpha = on ? .85 : .2; x.drawImage(im, Math.round(X - im.width * s / 2), Math.round(Y - 12 - im.height * s + Math.sin(t * 1.3 + X * .01) * 2), im.width * s, im.height * s); } x.globalAlpha = 1;
   for (const [a, b] of LINKS) { const [X, Y] = at2(a), [U, V] = at2(b), on = lit(a) && lit(b), half = lit(a) || lit(b), d = Math.hypot(U - X, V - Y), n = Math.ceil(d / (on ? 3 : 7)); for (let i = 0; i <= n; i++) { const q = i / n; x.globalAlpha = on ? .9 : half ? .6 : .28; x.fillStyle = on ? '#ffe9a8' : '#9aa8e8'; x.fillRect(Math.round(X + (U - X) * q), Math.round(Y + (V - Y) * q), on ? 2 : 1, on ? 2 : 1); } if (on) for (let k = 0; k < 2; k++) { const q = (t * .22 + k * .5 + X * .003) % 1; x.globalAlpha = Math.sin(q * 3.14); mote(x, 'star', X + (U - X) * q, Y + (V - Y) * q, t, 1); } } x.globalAlpha = 1;
   for (const id of STAR_IDS) {
-    const [X, Y] = at2(id); if (X < -30 || X > W + 30 || Y < -30 || Y > H + 30) continue; const on = lit(id), can = canLight(id), pay = can && f.pts >= STARS[id][0], kind = STARS[id][3], c = { bond: '#ffe27a', skill: '#ff9a8a', world: '#8ce0c8', gift: '#a8b8ff' }[kind], R = Math.max(3, Math.round((id === 'crown' ? 11 : ELDERS.has(id) ? 8 : 6) * (far ? .62 : 1))), pulse = pay ? 1 + Math.sin(t * 5) * .14 : 1, fl = Sky.flare[id] || 0; if (fl > 0) Sky.flare[id] = fl - dt;
+    const [X, Y] = at2(id); if (X < -30 || X > W + 30 || Y < -30 || Y > H + 30) continue; const on = lit(id), can = canLight(id), pay = can && f.pts >= STARS[id][0], kind = star(id)[3], c = { bond: '#ffe27a', skill: '#ff9a8a', world: '#8ce0c8', gift: '#a8b8ff' }[kind], R = Math.max(3, Math.round((id === 'crown' ? 11 : ELDERS.has(id) ? 8 : 6) * (far ? .62 : 1))), pulse = pay ? 1 + Math.sin(t * 5) * .14 : 1, fl = Sky.flare[id] || 0; if (fl > 0) Sky.flare[id] = fl - dt;
     if (on || pay || fl > 0) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = on ? .75 : .4; const q = (R * (far ? 2.5 : 3.4) + fl * 60) * pulse; x.drawImage(halo(c), X - q, Y - q, q * 2, q * 2); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
     const arm = Math.round(R * pulse), ray = (col, a, w) => { x.fillStyle = col; for (let i = 0; i <= a; i++) { const q = Math.max(0, Math.round(w * (1 - i / a) ** 1.6)); x.fillRect(Math.round(X) - q, Math.round(Y) - i, q * 2 + 1, 1); x.fillRect(Math.round(X) - q, Math.round(Y) + i, q * 2 + 1, 1); x.fillRect(Math.round(X) - i, Math.round(Y) - q, 1, q * 2 + 1); x.fillRect(Math.round(X) + i, Math.round(Y) - q, 1, q * 2 + 1); } };
     ray(INK, arm + 2, R * .62 + 1); ray(on ? c : can ? '#8890c0' : '#4c5488', arm, R * .62); if (on) ray('#ffffff', Math.round(arm * .55), R * .36);
@@ -132,7 +135,7 @@ function skyMenu() {
     const P = chart(), box = el('div', '', '<header><div class="who"></div><button class="x wide">Whole sky</button><button class="x back">Back</button></header><div class="card"></div>'); box.id = 'sky'; $('#ui').append(box); if (!STARS[Sky.sel]) Sky.sel = 'b1'; document.querySelectorAll('.toast').forEach(e => e.remove()); Sky.on = true; const V = skyView(Game.W, Game.H); Sky.x = V.cx; Sky.y = V.cy; Sky.z = V.fit; Sky.wide = true; const glide = setTimeout(() => { Sky.wide = false; label2(); }, 1500); // the whole shape first, then your star
     const label2 = () => { box.querySelector('.wide').textContent = Sky.wide ? 'Closer' : 'Whole sky'; };
     const show = () => {
-      const f = staff(), id = Sky.sel, [cost, n, d, kind] = STARS[id], k = kinOf(id), on = lit(id), can = canLight(id), full = f.lv >= STAFF_MAX;
+      const f = staff(), id = Sky.sel, [cost, n, d, kind] = star(id), k = kinOf(id), on = lit(id), can = canLight(id), full = f.lv >= STAFF_MAX;
       box.querySelector('.who').innerHTML = `<b>${myStaff().n}</b> <span>level ${f.lv}</span><span class="xp"><i style="width:${full ? 100 : f.xp / staffNeed(f.lv) * 100}%"></i></span><span class="pts">${f.pts} star point${f.pts === 1 ? '' : 's'}</span>`;
       const say = on ? 'Alight' : !can ? 'Light a neighbouring star first' : f.pts < cost ? `Needs ${cost} star point${cost > 1 ? 's' : ''}` : '';
       box.querySelector('.card').innerHTML = `<p class="kin"><b>${k.n}</b>, ${k.d}.</p><div class="what"><span class="tag ${kind}">${{ bond: 'Bond', skill: 'Skill', world: 'Roaming', gift: 'Passive' }[kind]}</span>${icon(id)}<strong>${n}</strong><p>${d}${kind === 'bond' && id !== 'crown' ? ` <em>${bonds()} of 8 lit.</em>` : ''}</p></div>${say ? `<span class="state">${say}</span>` : `<button class="go">Light it (${cost})</button>`}`;
