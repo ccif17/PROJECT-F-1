@@ -12,7 +12,7 @@ Each character has one staff of their own, with its own passive (`STAFF` in `js/
 from Star Phials. Every creature has a difficulty, and the staff menu shows your
 odds and everything that goes into them. Bouts, new friends and stardust earn star points, spent on the Star Path:
 a constellation of ancestors and past adventurers of your own people, different for each character. Its 32 stars
-strengthen invitations and grant staff skills and passives. At the last star, no creature can refuse. Smerz is the exception: always 50%, and stars that raise odds give mana.
+strengthen invitations and grant staff skills and passives. At the last star, no creature can refuse. Smerz is the exception: he tosses a coin, always 50%, and stars that raise odds give mana.
 
 Rarity decides how many there are and how far they roam:
 

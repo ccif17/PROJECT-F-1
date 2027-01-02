@@ -21,7 +21,7 @@ Bout.draw = (x, W, H, t, dt) => {
   drawRings(x, L.foe, t, true);
   if (Bout.cast) { // the character steps in from the side and raises the staff
     const c = Bout.cast, im = FOLK.player.right[c.in < 1 && (t * 9 & 1) ? 1 : 0], hx = Math.round(W * .44 - (1 - c.in) * 150), hy = L.me[1] - 2, [X, Y] = staffTip(W, L); shadow(x, hx, hy, 22); x.drawImage(im, hx - im.width, hy - im.height * 2, im.width * 2, im.height * 2);
-    x.globalCompositeOperation = 'lighter'; const g = 20 + (c.glow || 0) * 26 + Math.sin(t * 12) * 3; x.drawImage(halo(c.col), X - g, Y - g, g * 2, g * 2); x.globalCompositeOperation = 'source-over'; if (c.orb) { mote(x, 'star', c.orb[0], c.orb[1], t * 3, 3); }
+    x.globalCompositeOperation = 'lighter'; const g = 20 + (c.glow || 0) * 26 + Math.sin(t * 12) * 3; x.drawImage(halo(c.col), X - g, Y - g, g * 2, g * 2); x.globalCompositeOperation = 'source-over'; if (c.coin) drawCoin(x, c.coin); if (c.orb) { mote(x, 'star', c.orb[0], c.orb[1], t * 3, 3); }
   }
   x.restore(); drawMotes(x, W, H, B.fx, t, dt);
 };
@@ -99,15 +99,20 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
   const lower = async () => { const c = Bout.cast; if (!c) return; c.ring = 0; await Fx.tween(240, p => { c.in = 1 - p; }); Bout.cast = null; };
   /** Ask a wild creature along. Resolves to true when it accepts. */
   const invite = async grand => {
-    const o = odds(foe.m, { hush: Bout.hush, grand }), cost = lit('crown') ? 0 : grand ? 3 : 1; staff().mana -= cost; const c = await raise(grand ? 'You raise your staff for a Grand Invitation!' : 'You raise your staff.', 'foe');
-    const roll = Math.random() * 100, ok = roll < o.c, n = o.c === 100 ? 1 : ok ? 3 : 1 + Math.min(2, Math.floor((1 - (roll - o.c) / (100 - o.c)) * 3)); Bout.burst('foe', 'star', grand ? 18 : 12); await Fx.tween(260, p => { c.ring = 1.6 - p * .4; foe.dy = -10 * p; });
+    const o = odds(foe.m, { hush: Bout.hush, grand }), cost = lit('crown') ? 0 : grand ? 3 : 1; staff().mana -= cost; const toss = !!myStaff().flat; const c = await raise(toss ? 'Heads, it comes along. Tails, it does not.' : grand ? 'You raise your staff for a Grand Invitation!' : 'You raise your staff.', 'foe');
+    const roll = Math.random() * 100, ok = roll < o.c, n = o.c === 100 || toss ? 1 : ok ? 3 : 1 + Math.min(2, Math.floor((1 - (roll - o.c) / (100 - o.c)) * 3)); if (toss) { // up from the staff, over and over, then it hangs in the air for all to see
+      const L = Bout.layout(Game.W, Game.H), [x0, y0] = staffTip(Game.W, L), x1 = Math.round((x0 + L.foe[0]) / 2), y1 = L.foe[1] - 62, k = c.coin = { x: x0, y: y0, a: 0 }, turns = (ok ? 12 : 11) * Math.PI; let tick = 0; c.glow = .4;
+      await Fx.tween(1250, p => { k.x = x0 + (x1 - x0) * p; k.y = y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * Math.min(110, y0 - 40); k.k = 2 + 2 * p; k.a = turns * (1 - (1 - p) ** 1.6); if (k.a > (tick + 2) * Math.PI) { tick += 2; Sound.fx('move'); } });
+      Sound.fx('bell'); await Fx.tween(300, p => { k.y = y1 - Math.abs(Math.sin(p * Math.PI * 2)) * 10 * (1 - p); }); k.y = y1; await say(ok ? 'Heads!' : 'Tails.', { auto: 550 }); c.coin = null;
+    }
+    Bout.burst('foe', 'star', grand ? 18 : 12); await Fx.tween(260, p => { c.ring = 1.6 - p * .4; foe.dy = -10 * p; });
     for (let i = 0; i < n; i++) { Sound.fx('bell'); const r0 = c.ring; await Fx.tween(480, p => { c.ring = r0 - .2 * p + Math.sin(p * Math.PI * 3) * .08 * (1 - p); foe.dx = ok && i === n - 1 ? 0 : Math.sin(p * 22) * 5 * (1 - p); }); await wait(140); } foe.dx = 0;
     if (ok) {
       foe.shown = false; boutHud(); Sound.fx('zap'); const r0 = c.ring, L = Bout.layout(Game.W, Game.H), [tx, ty] = staffTip(Game.W, L); for (let i = 0; i < 16; i++) Bout.parts.push({ k: 'star', x: L.foe[0] + rnd(60) - 30, y: L.foe[1] - 20 - rnd(60), X: tx, Y: ty, t: -i * .025 / SPEED, d: .5 / SPEED, arc: 24 }); await Fx.tween(520, p => { foe.vis = 1 - p; c.ring = r0 * (1 - p); c.glow = p * 1.5; }); foe.vis = 0; await wait(300); await lower(); Sound.fx('join');
       const fresh = !S.caught[foe.m.sp]; S.caught[foe.m.sp] = 1; await UI.say(`The runes hold. ${DEX[foe.m.sp].n} comes along!`, { keep: true }); if (fresh) await UI.say(`Field Guide: ${DEX[foe.m.sp].d}`, { keep: true }); if (party.length < TEAM) reorder(() => party.push(foe.m)); else { S.box.push(foe.m); await UI.say('Your team is full, so it is resting in your pack.', { keep: true }); }
       const news = starNews(growStaff(12 + difficulty(foe.m) * .6 + (fresh ? 60 : 0))); if (news) await UI.say(news.trim(), { keep: true }); return true;
     }
-    Sound.fx('snap'); Bout.burst('foe', 'orb', 16); Bout.shake = 4; const r0 = c.ring; await Fx.tween(260, p => { c.ring = r0 + p * 1.2; foe.dy = -10 * (1 - p); }); boutHud(); await lower(); await say(n === 3 ? 'So close! The last rune slipped.' : n === 2 ? 'The ring cracked, and it shook itself free.' : 'It shrugged the light right off.');
+    Sound.fx('snap'); Bout.burst('foe', 'orb', 16); Bout.shake = 4; const r0 = c.ring; await Fx.tween(260, p => { c.ring = r0 + p * 1.2; foe.dy = -10 * (1 - p); }); boutHud(); await lower(); await say(toss ? pickOf(['It waves goodbye to the coin.', 'The coin has spoken. Rudely.', 'Best of three? It shakes its head.']) : n === 3 ? 'So close! The last rune slipped.' : n === 2 ? 'The ring cracked, and it shook itself free.' : 'It shrugged the light right off.');
     if (cost && lit('kindle') && Math.random() < .5) { staff().mana = Math.min(maxMana(), staff().mana + cost); Sound.fx('bind'); await say('Kindling! The mana flows back to you.'); } if (lit('still')) { foe.bound = Math.max(foe.bound || 0, 1); } return false;
   };
   const SKILLS = { // mana, whether it can be used now, and what it does
@@ -122,7 +127,7 @@ async function bout({ foes, name, wild, where, song, intro, outro, prize, lead }
   /** The staff menu. Resolves to an action, or null if the player backs out. */
   const staffMenu = async () => {
     const f = staff(), mana = Math.floor(f.mana), own = Object.keys(SKILLS).filter(k => lit(k) && !(k === 'grand' && lit('crown')) && !(myStaff().flat && ODDS.has(k))), now = odds(foe.m, { hush: Bout.hush }), big = odds(foe.m, { hush: Bout.hush, grand: true }), ask = lit('crown') ? 0 : 1;
-    const items = [{ html: `${icon('b1')}<span class="grow"><strong>Invite</strong> <span class="cost">${ask ? ask + ' mana' : 'free'}</span></span>${wild ? `<b class="pc">${now.c}%</b>` : ''}`, off: !wild || mana < ask }, ...own.map(k => ({ html: `${icon(k)}<span class="grow"><strong>${STARS[k][1]}</strong> <span class="cost">${SKILLS[k][0]} mana</span></span>${k === 'grand' && wild ? `<b class="pc">${big.c}%</b>` : ''}`, off: mana < SKILLS[k][0] || !SKILLS[k][1]() }))];
+    const items = [{ html: `${icon('b1')}<span class="grow"><strong>${myStaff().flat ? 'Toss the coin' : 'Invite'}</strong> <span class="cost">${ask ? ask + ' mana' : 'free'}</span></span>${wild ? `<b class="pc">${now.c}%</b>` : ''}`, off: !wild || mana < ask }, ...own.map(k => ({ html: `${icon(k)}<span class="grow"><strong>${STARS[k][1]}</strong> <span class="cost">${SKILLS[k][0]} mana</span></span>${k === 'grand' && wild ? `<b class="pc">${big.c}%</b>` : ''}`, off: mana < SKILLS[k][0] || !SKILLS[k][1]() }))];
     const i = await UI.pick({ title: `${myStaff().n} ${pips(mana, maxMana())}`, items, cls: 'staffm', cols: own.length > 3 ? 2 : 1, start: wild || !own.length ? 0 : 1, note: i => { const k = i ? own[i - 1] : ''; if (!wild && (!i || k === 'hush' || k === 'grand')) return `Only for wild creatures. These ones belong with ${name}.`; if (mana < (i ? SKILLS[k][0] : ask)) return 'Not enough mana. Drink a Star Phial, walk a while, or rest at a lantern.'; return !i ? oddsNote(now) : k === 'grand' ? oddsNote(big) : STARS[k][2].replace(/^Staff skill\. \d mana\. /, ''); } });
     if (i < 0) return null; if (i === 0) return ['invite']; const k = own[i - 1]; if (k === 'grand') return ['grand']; if (await SKILLS[k][2]() === false) return null; f.mana -= SKILLS[k][0]; await lower(); boutHud(); return ['staff'];
   };
