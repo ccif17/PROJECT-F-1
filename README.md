@@ -3,10 +3,16 @@
 A free-roaming creature adventure in the browser, in 2.5D pixel art. Play at
 https://ccif17.github.io/PROJECT-F-1/ or open `index.html`. There is nothing to install or build.
 
-Wander fifteen lands where fifteen kinds of creature go about their day. Some run from you, some mind their own
+Wander fifteen lands where fourteen kinds of creature go about their day. Some run from you, some mind their own
 business, some charge on sight, and some wait in the tall grass. The creatures you carry can be let out to roam
 beside you. When a hostile one reaches you, or a companion steps in its way, the meeting is settled in a
-turn-based bout. Wear a wild creature down and ring a Friend Bell to bring it along.
+turn-based bout. Wear a wild creature down and raise your staff to invite it along.
+
+Each character has one staff of their own, with its own passive (`STAFF` in `js/staff.js`). It is never used up; it runs on mana, which returns as you walk, at lanterns or
+from Star Phials. Every creature has a difficulty, and the staff menu shows your
+odds and everything that goes into them. Bouts, new friends and stardust earn star points, spent on the Star Path:
+a constellation of ancestors and past adventurers of your own people, different for each character. Its 32 stars
+strengthen invitations and grant staff skills and passives. At the last star, no creature can refuse. Smerz is the exception: he tosses a coin, always 50%, and stars that raise odds give mana.
 
 Rarity decides how many there are and how far they roam:
 
@@ -14,11 +20,11 @@ Rarity decides how many there are and how far they roam:
 | --- | --- |
 | Common | Bubbird, Shagroot, Bowlerfin, Tinwick |
 | Uncommon | Tomewing, Baristowl, Bloomonitor, Quereel |
-| Rare | Grumbeard, Clawnival, Posybelle, Ponderowl |
+| Rare | Grumbeard, Clawnival, Posybelle |
 | Epic | Umbrasol, Regalion |
 | Legendary | Verdrake |
 
-The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. Ponderowl is drawn by `tools/build_tall_owl.py`; new creatures follow `art/STYLE.md`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
+The creatures come from `art/creature-sheet.jpg`, and Shagroot from its newer design in `art/shagroot.webp`. New creatures follow `art/STYLE.md`. Rarity and habits are in `RARITY` and `WAYS` in `js/data.js`.
 
 You choose one of four characters, and each begins in a different corner of the map:
 Frodo the sprite (mushroom village in Toadstool Underwood, with Shagroot), Laszlo the dwarf merchant
@@ -38,6 +44,8 @@ rewards. The sprites follow the pen drawings in `art/heroes`. They are defined i
 | Talk, rest, pet | E | A |
 | Dodge | Space | B |
 | Tonic | R | Tap the bottle |
+| Star Path | T | Tap the star |
+| Roaming staff skills, once learned | F, G | Tap their buttons |
 | Menu, creatures, map | Esc, I, N | Menu button |
 | In a bout | Arrows, Enter, Esc, or click | Stick, A, B, or tap |
 | Sound | M | In the menu |
@@ -46,9 +54,10 @@ Progress saves in the browser.
 
 ## Code
 
-- `js/data.js` types, moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
+- `js/data.js` moves, creatures, rarity, lands, characters, items. Start here to rename or rebalance.
 - `js/life.js` the roaming world: wandering, herds, ambushes, pursuit, companions. `js/battle.js` turn-based bouts
-- `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries). `js/turn.js` gives the flat sprites thickness so they turn smoothly
+- `js/staff.js` the staff: difficulty, odds, mana, skills and the Star Path (costs, links, ancestors, shapes, drawing)
+- `js/world.js` map layout, ground painting, scene assembly. `js/gl.js` the 2.5D renderer (WebGL2, no libraries)
 - `js/art.js` people, particles and the flat 2D fallback. `js/stage.js` title and character-select scenes
 - `js/main.js` the player, rivals and Wardens, story, menus and game loop. `js/ui.js` input and dialogue. `js/audio.js` sound
 - `tools/props3d.py` the 3D prop catalogue; `tools/build_models.py` bakes it into `js/models.js` (`pip install bpy numpy pillow`)

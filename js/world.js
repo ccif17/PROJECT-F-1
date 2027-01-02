@@ -51,7 +51,7 @@ function genRegion(id, rx, ry) {
     npc({ key: 'lodge', name: 'Otis', look: { hair: '#3f2c3c', coat: '#4d6a8f', coatD: '#3c5578', skin: '#a87452', hat: '#e0a040', hatD: '#b87c30' }, x: 6, y: 17 });
     npc({ key: 'champ', name: 'Ondine', look: { hair: '#c9b8a8', coat: '#73599b', coatD: '#5a447c', skin: '#8a5a42', scarf: '#f6cf5b' }, x: 21, y: 16 });
     npc({ key: 'kid', name: 'Nell', look: { hair: '#d99a52', coat: '#e0a040', coatD: '#b87c30' }, x: 11, y: 17, dir: 'right' });
-    ORDER.filter(k => HOME[k]).forEach((sp, i) => { const an = i / 14 * Math.PI * 2 - Math.PI / 2, x = ox + 21 + Math.round(Math.cos(an) * 4.2), y = oy + 16 + Math.round(Math.sin(an) * 3.2); things.set(at(x, y), { type: 'stone', sp }); solid[at(x, y)] = 1; propRows[y].push({ stone: HOME[sp], x: x * T + 12, y: y * T + 22, X: x + .5, Z: y + .5 }); reserve.add((y - oy) * RW + x - ox); });
+    ORDER.forEach((sp, i) => { const an = i / 14 * Math.PI * 2 - Math.PI / 2, x = ox + 21 + Math.round(Math.cos(an) * 4.2), y = oy + 16 + Math.round(Math.sin(an) * 3.2); things.set(at(x, y), { type: 'stone', sp }); solid[at(x, y)] = 1; propRows[y].push({ stone: HOME[sp], x: x * T + 12, y: y * T + 22, X: x + .5, Z: y + .5 }); reserve.add((y - oy) * RW + x - ox); });
     res(18, 13, 7, 7); walk([[CX + 4, CY + 4], [CX + 4, 16], [22, 16]]);
     // open the ring where the path enters
     for (const [x, y] of [[17, 16], [17, 15], [16, 16]]) { const i = at(ox + x, oy + y); if (things.get(i)?.type !== 'stone') solid[i] = 0; }
@@ -100,7 +100,7 @@ function genRegion(id, rx, ry) {
     npc({ key: 'f_' + id, text: B.f, name: pickOf2(['Traveller', 'Rambler', 'Local'], r), x: q[0], y: q[1], look: { seed: reg * 29 + 11 } });
     if (B.village) for (const [nm, text] of B.village.say) { const s3 = spots().filter(([x, y]) => K(x, y) === GROUND && Math.hypot(x - CX, y - CY) < 10), c = s3[ri(0, s3.length - 1)]; if (c) npc({ key: 'v_' + nm, text, name: nm, x: c[0], y: c[1], look: { seed: text.length * 7 + nm.length } }); ok = flood(); }
     ok = flood();
-    for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['bell', 'tonic', pickOf2(['tea', 'feast', 'bell'], r)][n], n: n ? 1 : 2 }); }
+    for (let n = 0; n < 3; n++) { const s2 = spots(), [x, y] = s2[ri(0, s2.length - 1)]; reserve.add(y * RW + x); pickups.push({ key: `p_${id}_${n}`, x: ox + x, y: oy + y, item: ['dust', 'tonic', pickOf2(['tea', 'feast', 'phial'], r)][n], n: n ? 1 : 2 }); }
   }
   for (const k of ok) open[at(ox + k % RW, oy + (k / RW | 0))] = 1;
 }
@@ -186,7 +186,7 @@ function drawMotes(x, W, H, fx, t, dt, camx = 0, camy = 0) {
   }
 }
 const shadow = (x, cx, cy, r) => { x.fillStyle = 'rgba(42,26,46,.28)'; for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - (j / 3.6) ** 2)); x.fillRect(Math.round(cx) - w, Math.round(cy) + j, w * 2, 1); } };
-const drawCreature = (x, sp, cx, by, yaw, s = 1) => Turn.draw(x, SPR[sp], Math.round(cx), Math.round(by), s, yaw);
+function drawCreature(x, sp, cx, by, flip, s = 1) { const im = SPR[sp], w = im.width * s, h = im.height * s; x.save(); x.translate(Math.round(cx), Math.round(by)); if (flip) x.scale(-1, 1); x.drawImage(im, -Math.round(w / 2), -h, w, h); x.restore(); }
 
 function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is missing
   const camx = Math.round(clamp(pl.px + 12 - W / 2, 0, WW * T - W)), camy = Math.round(clamp(pl.py + 8 - H / 2, 0, WH * T - H));
@@ -203,7 +203,7 @@ function drawWorld2D(x, W, H, pl, t, dt, save) { // used only where WebGL2 is mi
   const body = (o, key, step) => () => { shadow(x, o.px + 12 - camx, o.py + 21 - camy, 7); const im = FOLK[key][o.dir][step]; x.drawImage(im, Math.round(o.px) + 12 - im.width / 2 - camx, Math.round(o.py) + 23 - im.height - camy); if (kind[at(o.x, o.y)] === GRASS) cover(o); if (o.alert > 0) { x.fillStyle = INK; x.fillRect(Math.round(o.px) + 6 - camx, Math.round(o.py) - 25 - camy, 12, 16); x.fillStyle = CREAM; x.fillRect(Math.round(o.px) + 7 - camx, Math.round(o.py) - 24 - camy, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 22 - camy, 2, 6); x.fillRect(Math.round(o.px) + 11 - camx, Math.round(o.py) - 14 - camy, 2, 2); } };
   const gait = [0, 1, 0, 2];
   for (const n of npcs) if (vis(n)) list.push({ y: n.py + 22, f: () => { body(n, n.key, n.walking ? gait[(t * 7 | 0) % 4] : 0)(); if (n.warden && !save.sigils[n.warden]) mote(x, 'star', n.px + 12 - camx, n.py - 14 + Math.sin(t * 3) * 2 - camy, t); } });
-  for (const u of Life.units) if (!u.hidden) { const k = Life.card(u), X = k.x * T - camx, Z = k.z * T - camy; if (X > -80 && X < W + 80 && Z > -20 && Z < H + 90) list.push({ y: k.z * T, f: () => { if (!k.none) shadow(x, X, Z, k.r * T); drawCreature(x, u.m.sp, X, Z + 2 - k.lift * T, k.yaw, k.s); } }); }
+  for (const u of Life.units) if (!u.hidden) { const k = Life.card(u), X = k.x * T - camx, Z = k.z * T - camy; if (X > -80 && X < W + 80 && Z > -20 && Z < H + 90) list.push({ y: k.z * T, f: () => { if (!k.none) shadow(x, X, Z, k.r * T); drawCreature(x, u.m.sp, X, Z + 2 - k.lift * T, k.flip, k.s); } }); }
   list.push({ y: pl.py + 22.5, f: body(pl, 'player', pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0) });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   drawMotes(x, W, H, BIOMES[regionAt(pl.x, pl.y)].fx, t, dt, camx, camy);
@@ -240,8 +240,8 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   for (const o of outer) if (sees3(o.x, o.z)) R3.put(VARIANT[o.n]?.[0] || o.n, o.x, R3.PH, o.z, o.s, tintFor(o.x, o.z));
   for (const p of pickups) if (!save.got[p.key] && sees3(p.x, p.y)) R3.put('parcel', p.x + .5, Math.abs(Math.sin(t * 2 + p.x)) * .06, p.y + .5);
   const cards = [], beasts = []; for (const u of Life.units) if (!u.hidden && sees3(u.x, u.z, 3.5)) { beasts.push(u); cards.push(Life.card(u)); }
-  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) { const { dir, yaw } = Turn.person(n, dt); cards.push(standing(FOLK[n.key][dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36, yaw })); }
-  const hr = Life.hero, me = Turn.person(pl, dt); cards.push(standing(FOLK.player[me.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, yaw: me.yaw, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0 }));
+  for (const n of npcs) if (sees3(n.px / T + .5, n.py / T + .5)) cards.push(standing(FOLK[n.key][n.dir][n.walking ? gait[(t * 7 | 0) % 4] : 0], n.px, n.py, { r: .36 }));
+  const hr = Life.hero; cards.push(standing(FOLK.player[pl.dir][pl.moving ? gait[(pl.walk * 2 | 0) % 4] : 0], pl.px, pl.py, { r: .36, tilt: hr.roll > 0 ? (pl.dir === 'left' ? 1 : -1) * Math.sin(hr.roll / .3 * 3.14) * .7 : 0, sy: hr.roll > 0 ? .8 : 1, lift: hr.roll > 0 ? .15 : 0 }));
 
   R3.begin(Q, fog.c); R3.flush(t, fog, [ux, uz + .1, 1], { sails: -t * .7 }); R3.planes(t, fog);
   for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 5; rx++) {
@@ -255,7 +255,7 @@ function drawWorld3D(x, W, H, pl, t, dt, save) {
   for (const p of propRows.slice(Math.max(0, Math.floor(zFar)), Math.ceil(zNear)).flat()) if (p.img === 'camp') for (const q of [1.9, 1.2]) R3.disc(p.X, p.Z + .1, q, q * .8, .16 + Math.sin(t * 5) * .03, [1, .86, .45]);
   R3.blend(false); R3.sprites(cards, t, fog); x.drawImage(R3.canvas, 0, 0, W, H);
   const dusk = BIOMES[here].night ? 1 : 0; Game.dusk += clamp(dusk - Game.dusk, -dt * .8, dt * .8); if (dt > 0 && Game.fresh) { Game.dusk = dusk; Game.fresh = false; }
-  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); for (const u of beasts) glows.push([u.x, .8, u.z, u.team === 'mine' ? 1.9 : 1.6, u.D.t === 'Ember' ? '#ffb070' : '#8078a4']); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
+  if (Game.dusk > .01) { glows.push([ux, 1.1, uz, 3.1, '#e8d8c0']); for (const u of beasts) glows.push([u.x, .8, u.z, u.team === 'mine' ? 1.9 : 1.6, u.m.sp === 'umbrasol' || u.m.sp === 'verdrake' ? '#ffb070' : '#8078a4']); nightfall(x, W, H, Game.dusk, glows.map(([X, Y, Z, r, c, lamp]) => { const q = R3.project(X, Y, Z); return [q.x, q.y, r * T * q.k, c, lamp]; }), t); }
 
   const over = Game.over = (X, Y, Z, f) => { const p = R3.project(X, Y, Z); f(Math.round(p.x), Math.round(p.y)); };
   for (const n of npcs) { const X = n.px / T + .5, Z = n.py / T + .6; if (!sees3(X, Z)) continue; if (n.alert > 0) over(X, 2, Z, (a, b) => { x.fillStyle = INK; x.fillRect(a - 6, b - 12, 12, 16); x.fillStyle = CREAM; x.fillRect(a - 5, b - 11, 10, 14); x.fillStyle = '#bd4453'; x.fillRect(a - 1, b - 9, 2, 6); x.fillRect(a - 1, b - 1, 2, 2); }); else if (n.warden && !save.sigils[n.warden]) over(X, 1.95 + Math.sin(t * 3) * .07, Z, (a, b) => mote(x, 'star', a, b, t, 1)); }

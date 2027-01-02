@@ -182,7 +182,7 @@ const personFrom = (seed, extra = {}) => { const r = mulberry(seed), c = COAT[r(
 const HERO_ART = {
   frodo(p, dir, L, R, b) { // wavy hair, long ears and nose, big scarf, lute across the chest, twiggy staff
     const S = '#f6c894', s = '#dca074', H = '#c8743a', h = '#9a5234', l = '#e69a4c', C = '#3f7443', c = '#2e5a3c', T = '#86ad48', F = '#bcc464', R1 = '#cc4a42', R2 = '#9c3440', W = '#936a48', w = '#6e4c3a', U = '#dc9a4c';
-    const staff = x => { p.rect(x, 9, 2, 36, W).rect(x + 1, 12, 1, 33, w); p.rect(x - 2, 4, 2, 6, W).rect(x + 2, 1, 2, 9, W).rect(x - 1, 9, 4, 2, W); p.ell(x + 1, 6, 2, 2.4, '#7fe4cc').set(x, 5, '#ffffff'); p.rect(x - 3, 14, 3, 1, W).rect(x + 2, 24, 2, 1, W).rect(x + 2, 36, 2, 1, W); };
+    const staff = x => { p.rect(x, 9, 2, 36, W).rect(x + 1, 12, 1, 33, w); p.rect(x - 2, 4, 2, 6, W).rect(x + 2, 1, 2, 9, W).rect(x - 1, 9, 4, 2, W); p.ell(x + 1, 7, 2.6, 3.4, '#d89a48').set(x + 1, 11, '#d89a48').rect(x - 2, 3, 6, 2, '#6a4026').rect(x - 1, 2, 4, 1, '#6a4026').set(x - 1, 3, '#a8703c').set(x + 1, 3, '#a8703c').set(x + 1, 1, '#6a4026').set(x, 6, '#fbe0a0').set(x, 7, '#fbe0a0'); p.rect(x - 3, 14, 3, 1, W).rect(x + 2, 24, 2, 1, W).rect(x + 2, 36, 2, 1, W); };
     [[10, L], [16, R]].forEach(([x, u]) => p.rect(x, 39, 4, 4 - u, '#6b5a48').rect(x - (dir === 'left' ? 1 : 0), 42 - u, 5, 3, '#6b4232'));
     p.poly([9, 28 + b, 21, 28 + b, 24, 38, 7, 38], C); if (dir !== 'up') p.rect(9, 28 + b, 11, 10, T);
     if (dir === 'down') { p.rect(17, 29 + b, 3, 7, F); p.rect(8, 37 + b, 14, 3, '#8a5a3c').rect(16, 37 + b, 2, 3, '#c08c54').rect(19, 37 + b, 2, 3, '#c08c54'); p.ell(15, 33 + b, 3.6, 2.8, U).line(13, 34 + b, 9, 37 + b, '#b47438', 2).ell(8, 38 + b, 2.4, 2.2, U); p.in(() => p.line(17, 31 + b, 12, 35 + b, '#8a5a3c')); p.rect(5, 29 + b, 3, 7, C).rect(22, 29 + b, 6, 3, C).rect(26, 28 + b, 2, 3, S); staff(29); p.rect(28, 27 + b, 4, 4, S); }
@@ -275,7 +275,6 @@ function mote(x, k, px, py, t, s = 1) {
     case 'bump': r('#ffffff', -4, -1, 8, 2); r('#ffffff', -1, -4, 2, 8); r('#f6cf5b', -2, -2, 4, 4); break;
   }
 }
-const TYPEFX = { Ember: 'flame', Tide: 'drop', Leaf: 'leaf', Mystic: 'orb', Steel: 'bolt', Revel: 'note', Plain: 'bump' };
 
 const SPR = {}, FOLK = {}; // creature images / cached people
 const loadSprites = () => Promise.all(ORDER.map(k => new Promise((ok, no) => { const i = new Image(); i.onload = () => { SPR[k] = i; ok(); }; i.onerror = () => no(new Error('sprite ' + k)); i.src = SPRITE_DATA[k]; })));

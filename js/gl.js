@@ -1,6 +1,6 @@
 'use strict';
 // 2.5D renderer. A tilted perspective camera over painted ground, Blender-made props drawn as
-// instances, and sprites that stand upright in the scene and have a little body to turn (turn.js). Units are map tiles: x east, y up, z south.
+// instances, and flat sprites that stand upright in the scene. Units are map tiles: x east, y up, z south.
 const R3 = (() => {
   const cvs = document.createElement('canvas'); let gl; try { gl = cvs.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' }); } catch {} if (!gl) return { ok: false };
   const PH = .55, WET = -.3; // ledge height, water level
@@ -23,20 +23,13 @@ const R3 = (() => {
       vec4 m = texture2D(uMask, uv); if (uMode == 0 || uMode == 1) { if (m.r < .5) discard; } else if (m.g < .5) discard;
       if (uMode == 1 || uMode == 2) { float n = texture2D(uNoise, vW.xz * .7 + vec2(uY2(vW.y), 0.)).r; c = mix(uB, uA, clamp(uCol.a + (n - .5) * .7, 0., 1.)); } else c = texture2D(uTex, uv).rgb;
       gl_FragColor = vec4(fogged(c, vD), al); }`.replace('void main()', 'float uY2(float y) { return y * 3.1; }\n    void main()'));
-  // A sprite's pixels are treated as little blocks, as deep as the texture's alpha says (turn.js). uSide 0 draws their fronts
-  // and backs, one slice per depth; uSide 1 or -1 draws the sides that face the camera, one slice per column.
-  const card = mk(`attribute vec2 q; attribute float slice; uniform mat4 uVP; uniform vec3 uBase, uUp; uniform vec4 uSize; uniform highp vec2 uTurn; uniform highp vec3 uDeep; uniform highp float uTilt, uSide; varying vec2 vUv; varying float vD, vZ;
-    void main() { float a0; if (uSide == 0.) { vZ = uDeep.x > 0. ? slice - uDeep.x - .5 : 0.; a0 = q.x; vUv = q; } else { vZ = (q.x * 2. - 1.) * (uDeep.x + .5); a0 = slice / uDeep.y; vUv = vec2((slice + uSide * .5) / uDeep.y, q.y); }
-      a0 = (a0 - .5) * uSize.x; float z = vZ * uDeep.z, toward = z * uTurn.x - a0 * uTurn.y; vec2 o = vec2(a0 * uTurn.x + z * uTurn.y, (1. - q.y) * uSize.y); float s = sin(uTilt), k = cos(uTilt); o = vec2(o.x * k - o.y * s, o.x * s + o.y * k); o.y += uSize.z; vec3 b = uBase + vec3(o.x, 0., 0.); vec4 a = uVP * vec4(b + uUp * o.y, 1.), d = uVP * vec4(b + vec3(0., max(o.y, 0.) + .04, .05 + toward * .3), 1.);
-      gl_Position = vec4(a.xy, d.z / d.w * a.w, a.w); vD = a.w; }`,
-    `precision highp float; uniform sampler2D uTex; uniform vec4 uCol; uniform vec3 uDeep; uniform vec2 uTurn; uniform float uSide; varying vec2 vUv; varying float vD, vZ; ${FOG}
-    void main() { vec4 t = texture2D(uTex, vUv); float e = floor((t.a * 255. - 128.) / 4. + .5); if (t.a < .5 || vUv.x < 0. || vUv.x > 1. || abs(vZ) > e + .51) discard;
-      if (uSide == 0.) { if (uDeep.x > 0. && (abs(vZ) < e - .01 || vZ * uTurn.x < 0.)) discard; } // only the outermost faces, and only the ones turned our way
-      else { vec2 by = vUv - vec2(uSide / uDeep.y, 0.); float n = by.x < 0. || by.x > 1. ? 0. : texture2D(uTex, by).a; if (n > .5 && abs(vZ) < floor((n * 255. - 128.) / 4. + .5) + .5) discard; if (e < 3.) { vec4 m = texture2D(uTex, vUv + vec2(uSide * 2. / uDeep.y, 0.)); if (m.a > .5) t = m; } t.rgb *= .84; } gl_FragColor = vec4(fogged(mix(t.rgb, uCol.rgb, uCol.a), vD), 1.); }`);
+  const card = mk(`attribute vec2 q; uniform mat4 uVP; uniform vec3 uBase, uUp; uniform vec4 uSize, uUv; uniform float uTilt, uFlip; varying vec2 vUv; varying float vD;
+    void main() { vec2 o = vec2((q.x - .5) * uSize.x, (1. - q.y) * uSize.y); float s = sin(uTilt), k = cos(uTilt); o = vec2(o.x * k - o.y * s, o.x * s + o.y * k); o.y += uSize.z; vec3 b = uBase + vec3(o.x, 0., 0.); vec4 a = uVP * vec4(b + uUp * o.y, 1.), d = uVP * vec4(b + vec3(0., max(o.y, 0.) + .04, .05), 1.);
+      gl_Position = vec4(a.xy, d.z / d.w * a.w, a.w); vUv = mix(uUv.xy, uUv.zw, vec2(uFlip > .5 ? 1. - q.x : q.x, q.y)); vD = a.w; }`,
+    `precision highp float; uniform sampler2D uTex; uniform vec4 uCol; varying vec2 vUv; varying float vD; ${FOG} void main() { vec4 t = texture2D(uTex, vUv); if (t.a < .5) discard; gl_FragColor = vec4(fogged(mix(t.rgb, uCol.rgb, uCol.a), vD), 1.); }`);
 
   const tex = (src, o = {}) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (o.w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, o.w, o.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); const wr = o.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, o.soft ? gl.LINEAR : gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, o.soft ? gl.LINEAR : gl.NEAREST); return t; };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  const slices = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, slices); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(256).map((_, i) => i), gl.STATIC_DRAW);
   const inst = gl.createBuffer(), models = {}, cards = new Map(), c01 = s => hex(s).map(v => v / 255); let atlas, noiseT, cam;
 
   /** Camera looking at (x, y, z) from distance D, pitched p radians below the horizon. foc is in game pixels. */
@@ -53,7 +46,7 @@ const R3 = (() => {
       atlas = tex(im); const n = new Uint8Array(128 * 128 * 4); noiseTab.forEach((v, i) => n.fill(Math.round(v * 255), i * 4, i * 4 + 4)); noiseT = tex(n, { w: 128, h: 128, repeat: 1, soft: 1 });
       for (const k in MODELS3D) { const b = Uint8Array.from(atob(MODELS3D[k]), c => c.charCodeAt(0)), v = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW); models[k] = { v, n: b.length / 16, list: [] }; } ok(); }; im.src = ATLAS3D; });
   }
-  const cardTex = im => { let t = cards.get(im); if (!t) { const b = Turn.body(im); cards.set(im, t = tex(b.px, b)); } return t; };
+  const cardTex = im => { let t = cards.get(im); if (!t) cards.set(im, t = tex(im)); return t; };
   const put = (name, x, y, z, s = 1, t = WHITE) => { const m = models[name]; if (m) m.list.push(x, y, z, s, t[0], t[1], t[2]); }, WHITE = [1, 1, 1];
   const use = (P, t, fog) => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, cam.vp); if (P.u.uT) gl.uniform1f(P.u.uT, t % 1000); gl.uniform3fv(P.u.uFog, fog.c); gl.uniform2f(P.u.uFogR, fog.a, fog.b); };
   const quadOn = P => { for (let i = 0; i < 7; i++) { gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(i); } gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(P.a.q); gl.vertexAttribPointer(P.a.q, 2, gl.FLOAT, false, 0, 0); };
@@ -73,9 +66,9 @@ const R3 = (() => {
   function planes(t, fog) { use(flat, t, fog); quadOn(flat); gl.uniform1i(flat.u.uTex, 0); gl.uniform1i(flat.u.uMask, 1); gl.uniform1i(flat.u.uNoise, 2); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, noiseT); }
   const blend = v => { if (v) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } };
   const disc = (x, z, rx, rz, a = .34, col = [.1, .1, .26], y = .03) => plane(4, [x - rx, z - rz, x + rx, z + rz], y, { col: [...col, a] });
-  function sprites(list, t, fog) { // {im, x, y, z, s, yaw, tilt, lift}
-    use(card, t, fog); quadOn(card); const u = card.u, a = card.a.slice; gl.bindBuffer(gl.ARRAY_BUFFER, slices); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(a, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTex, 0); gl.uniform3f(u.uUp, 0, cam.c, -cam.s);
-    for (const o of list) { gl.bindTexture(gl.TEXTURE_2D, cardTex(o.im)); const s = (o.s || 1) / T; gl.uniform3f(u.uBase, o.x, o.y || 0, o.z); gl.uniform4f(u.uSize, o.im.width * s * (o.sx || 1), o.im.height * s * (o.sy || 1), o.lift || 0, 0); gl.uniform1f(u.uTilt, o.tilt || 0); const yaw = o.yaw || 0, b = Turn.body(o.im), sn = Math.sin(yaw), flat = Math.abs(sn) < .03; gl.uniform2f(u.uTurn, Math.cos(yaw), sn); gl.uniform3f(u.uDeep, flat ? 0 : b.deep, b.w, s * (o.sx || 1)); gl.uniform1f(u.uSide, 0); gl.uniform4f(u.uCol, 1, 1, 1, o.glow || 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, flat ? 1 : b.deep * 2 + 2); if (!flat) { gl.uniform1f(u.uSide, Math.sign(sn)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.w + 1); } }
+  function sprites(list, t, fog) { // {im, x, y, z, s, flip, tilt, lift}
+    use(card, t, fog); quadOn(card); const u = card.u; gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTex, 0); gl.uniform3f(u.uUp, 0, cam.c, -cam.s);
+    for (const o of list) { gl.bindTexture(gl.TEXTURE_2D, cardTex(o.im)); const s = (o.s || 1) / T; gl.uniform3f(u.uBase, o.x, o.y || 0, o.z); gl.uniform4f(u.uSize, o.im.width * s * (o.sx || 1), o.im.height * s * (o.sy || 1), o.lift || 0, 0); gl.uniform4f(u.uUv, 0, 0, 1, 1); gl.uniform1f(u.uTilt, o.tilt || 0); gl.uniform1f(u.uFlip, o.flip ? 1 : 0); gl.uniform4f(u.uCol, 1, 1, 1, o.glow || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   const upload = (cv, mask, w, h) => ({ tex: tex(cv), mask: tex(mask, { w, h }) });
   return { ok: true, canvas: cvs, PH, WET, load, aim, project, unproject, put, begin, flush, planes, plane, blend, disc, sprites, upload, c01, get cam() { return cam; }, lost: () => gl.isContextLost() };
